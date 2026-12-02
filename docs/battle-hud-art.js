@@ -66,7 +66,7 @@ function row(ctx,key,label,val,max){
 }
 let cssLinked=false;
 export function paintBattleHud(ctx,rail,stats,order,active,type){
-  if(!cssLinked){const link=document.createElement('link');link.rel='stylesheet';link.href=new URL('./battle-hud-art.css?v=58d2d5f5a1eee4',import.meta.url).href;document.head.append(link);cssLinked=true}
+  if(!cssLinked){const link=document.createElement('link');link.rel='stylesheet';link.href=new URL('./battle-hud-art.css?v=89096ef7b12e64',import.meta.url).href;document.head.append(link);cssLinked=true}
   const key=order.map(o=>o.id+'|'+o.name+'|'+o.art+'|'+o.enemy).join('/');
   if(rail.dataset.hudKey!==key){
     rail.dataset.hudKey=key;rail.classList.add('painted');rail.setAttribute('aria-label','행동 순서');

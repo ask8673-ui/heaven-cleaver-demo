@@ -1,13 +1,13 @@
-import {scenarios,createBattle,paths,canHit,targets,techniques,affordable,pay,restHP,resolveHit,complete,nextTurn,dist,directions,key,at,blocked,facing} from './battle-rules.js?v=58d2d5f5a1eee4';
-import {cartStep,missionAfter,aiDecision,playerDecision,applyStorm,stormIsDue,signatureLane,applySignature} from './battle-missions.js?v=58d2d5f5a1eee4';
-import {BASE,createField} from './battle-field.js?v=58d2d5f5a1eee4';
-import {battleDialogue} from './story-data.js?v=58d2d5f5a1eee4';
-import {mountFlagPrelude} from './story.js?v=58d2d5f5a1eee4';
-import {openPartyMenu,applyPartyStats,awardPartyTraining,partyRewardPatch} from './party.js?v=58d2d5f5a1eee4';
-import {showBattleCutin,stampBattleCritical} from './battle-cutin.js?v=58d2d5f5a1eee4';
-import {paintBattleHud} from './battle-hud-art.js?v=58d2d5f5a1eee4';
+import {scenarios,createBattle,paths,canHit,targets,techniques,affordable,pay,restHP,resolveHit,complete,nextTurn,dist,directions,key,at,blocked,facing} from './battle-rules.js?v=89096ef7b12e64';
+import {cartStep,missionAfter,aiDecision,playerDecision,applyStorm,stormIsDue,signatureLane,applySignature} from './battle-missions.js?v=89096ef7b12e64';
+import {BASE,createField} from './battle-field.js?v=89096ef7b12e64';
+import {battleDialogue} from './story-data.js?v=89096ef7b12e64';
+import {mountFlagPrelude} from './story.js?v=89096ef7b12e64';
+import {openPartyMenu,applyPartyStats,awardPartyTraining,partyRewardPatch} from './party.js?v=89096ef7b12e64';
+import {showBattleCutin,stampBattleCritical} from './battle-cutin.js?v=89096ef7b12e64';
+import {paintBattleHud} from './battle-hud-art.js?v=89096ef7b12e64';
 
-const css=new URL('./battle.css?v=58d2d5f5a1eee4',import.meta.url).href;
+const css=new URL('./battle.css?v=89096ef7b12e64',import.meta.url).href;
 const commandArt=BASE+'CommandRing/T_CommandIconsPixel';
 const skillGlyph={Skill:'連',Volley:'連',Suppress:'制',Counter:'反',Flying:'飛',Soul:'魂',Killing:'殺',Whirl:'破',Pin:'鎖',Rain:'落',Fire:'火',Wind:'風',Strategy:'地',Heal:'生',GrandFire:'天',Thunder:'雷',Renewal:'回',GreaterHeal:'養'};
 const intro={enc:'encIntro',flank:'flankOpening',siege:'siegeOpening'};
@@ -39,7 +39,8 @@ export function mountBattle(ctx,scene){
  const center=(instant=false)=>field.center(u(),instant);
  const clearRing=()=>{ring?.remove();ring=null;currentRing=[];};
  const notify=s=>{if(s){msg=s;hint.textContent=s;}};
- function cleanup(){alive=false;cancelAnimationFrame(raf);window.removeEventListener('keydown',keys);removeComic?.();modalKey?.();dialogNext=null;}
+ const boardLayout=new ResizeObserver(()=>{if(active()){field.size();alignRing();}});boardLayout.observe(board);
+ function cleanup(){alive=false;boardLayout.disconnect();cancelAnimationFrame(raf);window.removeEventListener('keydown',keys);removeComic?.();modalKey?.();dialogNext=null;}
  ctx.setCleanup(cleanup);ctx.music?.(musicKey(b.type),.29);
  const partyPreview=()=>openPartyMenu(ctx,{members:allies(b),editable:false});
  const surrender=()=>popup('전투를 포기할까요?','이번 전투를 처음부터 다시 시도할 수 있습니다.',[['계속 싸우기',()=>{}],['전투 포기',()=>{b.result='defeat';conclude();} ]]);
@@ -79,7 +80,7 @@ export function mountBattle(ctx,scene){
  function open(target='main',page=0){
   if(!active()||locked||b.result||modal)return;mode=target;choicePage=page;clearRing();chosenCell=null;
   vis.moves=new Map();vis.targets=[];vis.targetCell=null;skill=null;
-  const a=u();if(target!=='browse')center(true);
+  const a=u();field.size();if(target!=='browse')center(true);
   if(target==='main'){
    if(a.attacked)return open('other');
    notify('명령을 고르세요. 전장을 끌면 둘러볼 수 있습니다.');
@@ -253,7 +254,8 @@ export function mountBattle(ctx,scene){
  board.onpointermove=e=>{const p=fingers.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
   if(fingers.size===2){const s=span();if(lastSpan>10)field.setZoom(field.zoom*s/lastSpan);lastSpan=s;return;}
   if(Math.hypot(p.x-p.x0,p.y-p.y0)>6)drag=true;if(drag){if(ring){clearRing();mode='browse';notify('장수를 눌러 명령을 여세요.');}field.pan(dx,dy);}};
- board.onpointerup=e=>{if(!fingers.has(e.pointerId))return;fingers.delete(e.pointerId);const rect=board.getBoundingClientRect();if(!drag)touch(e.clientX-rect.left,e.clientY-rect.top);};
+ board.onpointerup=e=>{if(!fingers.has(e.pointerId))return;fingers.delete(e.pointerId);if(drag)return;
+  field.size();const rect=board.getBoundingClientRect();touch(e.clientX-rect.left,e.clientY-rect.top);};
  board.onpointercancel=e=>fingers.delete(e.pointerId);board.oncontextmenu=e=>{e.preventDefault();back();};
  board.onwheel=e=>{if(modal||ctx.paused?.())return;e.preventDefault();field.setZoom(field.zoom*(e.deltaY<0?1.1:1/1.1));};
  function keys(e){if(ctx.paused?.()||!active())return;if(dialogNext&&[' ','Enter'].includes(e.key)&&e.target.tagName!=='BUTTON'){e.preventDefault();dialogNext();return;}

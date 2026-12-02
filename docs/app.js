@@ -166,7 +166,7 @@ async function go(id,replacement=null) {
   const ctx={root,asset,tex:asset,assetInfo,sound,music,go,openBattle:go,save,state,settings,pauseMenu,paused:()=>dialog.open||document.hidden,
     manifest:media,setCleanup(fn){if(seq===generation)cleanup=fn},notify:toast};
   try{
-    const module=battles.has(id)?await import('./battle.js?v=58d2d5f5a1eee4'):explore.has(id)?await import('./explore.js?v=58d2d5f5a1eee4'):await import('./story.js?v=58d2d5f5a1eee4');
+    const module=battles.has(id)?await import('./battle.js?v=89096ef7b12e64'):explore.has(id)?await import('./explore.js?v=89096ef7b12e64'):await import('./story.js?v=89096ef7b12e64');
     if(seq!==generation)return false;
     root.replaceChildren();
     await (module.mountBattle||module.mountExplore||module.mountStory)(ctx,id);
@@ -182,7 +182,7 @@ async function go(id,replacement=null) {
 }
 async function boot(){
   try{
-    const response=await fetch('./media.json?v=58d2d5f5a1eee4');if(!response.ok)throw Error('media '+response.status);
+    const response=await fetch('./media.json?v=89096ef7b12e64');if(!response.ok)throw Error('media '+response.status);
     media=await response.json();
     for(const key of Object.keys(media)){const name=key.split('/').at(-1);assetAliases.set(name,assetAliases.has(name)?null:key)}
     document.documentElement.style.setProperty('--silk','url("'+asset(silk)+'")');await go(titleId);

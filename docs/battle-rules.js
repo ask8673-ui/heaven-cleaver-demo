@@ -1,4 +1,4 @@
-import {deployments, skillCatalog} from './battle-data.js?v=58d2d5f5a1eee4';
+import {deployments, skillCatalog} from './battle-data.js?v=89096ef7b12e64';
 
 export const scenarios = {
  Chapter00_FlagBattle: ['flag','큰 깃발을 점령하라','적을 모두 격파하세요. 한진우가 쓰러지면 패배합니다.','Chapter00_AfterVictory',[9,9,23,18]],
