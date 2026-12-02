@@ -32,4 +32,3 @@ button:focus-visible,input:focus-visible{outline:3px solid #f7d89f;outline-offse
 @media(orientation:portrait){.title-actions{bottom:16%;width:72vw}.title-screen .keyart{height:70%}}
 @media(max-height:420px) and (orientation:landscape){.title-actions{bottom:3%;width:38%}.title-edition{max-width:24%}}
 @media(prefers-reduced-motion:reduce){.title-screen .keyart{animation:none}}
-

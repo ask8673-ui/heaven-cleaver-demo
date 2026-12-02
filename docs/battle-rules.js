@@ -1,4 +1,4 @@
-import {deployments, skillCatalog} from './battle-data.js?v=1ca7db63e3f270';
+import {deployments, skillCatalog} from './battle-data.js?v=89902f8008e94c';
 
 export const scenarios = {
  Chapter00_FlagBattle: ['flag','큰 깃발을 점령하라','적을 모두 격파하세요. 한진우가 쓰러지면 패배합니다.','Chapter00_AfterVictory',[9,9,23,18]],
@@ -176,4 +176,3 @@ export function nextTurn(b){
  const next=eligible.reduce((best,v)=>v.initiative>best.initiative?v:best);
  b.active=next.id;next.tp=Math.max(0,next.budget-(next.suppressed||0));next.suppressed=0;next.guarding=false;next.counter=false;
 }
-

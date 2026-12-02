@@ -1,6 +1,6 @@
-import {frames} from './battle-frames.js?v=1ca7db63e3f270';
-import {siegeProps} from './battle-data.js?v=1ca7db63e3f270';
-import {mapProps} from './battle-props.js?v=1ca7db63e3f270';
+import {frames} from './battle-frames.js?v=89902f8008e94c';
+import {siegeProps} from './battle-data.js?v=89902f8008e94c';
+import {mapProps} from './battle-props.js?v=89902f8008e94c';
 
 
 export const BASE='/Game/ThreeKingdoms/';
@@ -42,9 +42,9 @@ function props(b){
  return (mapProps[b.type]||[]).map(([n,x,y,h])=>({n,x,y,h:h/137,base:['BreachGate','CommandPavilion','SignalGong','FieldStandard','ArrowStand','GrainCart','GrainAwning','SplinterRack','GateDebris','CommandMat','SignalApron','GrainSpill'].includes(n)?FLANK:FLAG}));
 }
 export function createField(ctx,b,canvas){
- const g=canvas.getContext('2d',{alpha:false});const images=new Map(),patterns=new Map(),art=props(b);
+ const g=canvas.getContext('2d',{alpha:false});const images=new Map(),outlines=new WeakMap(),patterns=new Map(),art=props(b);
  let w=0,h=0,sx=60,sy=46,dpr=1,zoom=1;
- const start=b.units[b.active];let cx=start.x,cy=start.y,fx=cx,fy=cy;
+ const touchUI=matchMedia('(pointer:coarse)'),start=b.units[b.active];let anchorX=.5,anchorY=.51;let cx=start.x,cy=start.y,fx=cx,fy=cy;
  function image(path){
   if(!images.has(path)){const url=ctx.asset(path);if(!url)return null;const img=new Image();images.set(path,img);img.src=url;}
   const img=images.get(path);return img.complete&&img.naturalWidth?img:null;
@@ -53,12 +53,14 @@ export function createField(ctx,b,canvas){
   const box=canvas.getBoundingClientRect();w=box.width;h=box.height;dpr=Math.min(devicePixelRatio||1,2);
   const width=Math.max(1,Math.round(w*dpr)),height=Math.max(1,Math.round(h*dpr));
   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
-  sx=Math.max(36,Math.min(w/(w<650?10:14.5),h/6.8))*zoom;sy=sx*.78;
+  const touch=touchUI.matches||w<650;
+  sx=Math.max(36,Math.min(w/(w<650?10:touch?14.5:17),h/(touch?6.8:9.1)))*zoom;sy=sx*(touch?.78:.88);
+  anchorY=touch?.51:.465;if(touch)anchorX=.5;
  }
- function screen(x,y){return [(x-cx)*sx+w*.5,(y-cy)*sy+h*.51];}
- function cell(x,y){return {x:Math.round((x-w*.5)/sx+cx),y:Math.round((y-h*.51)/sy+cy)};}
+ function screen(x,y){return [(x-cx)*sx+w*anchorX,(y-cy)*sy+h*anchorY];}
+ function cell(x,y){return {x:Math.round((x-w*anchorX)/sx+cx),y:Math.round((y-h*anchorY)/sy+cy)};}
  function pan(dx,dy){cx=fx=Math.max(b.bounds[0]-1,Math.min(b.bounds[2]+1,cx-dx/sx));cy=fy=Math.max(b.bounds[1]-1,Math.min(b.bounds[3]+1,cy-dy/sy));}
- function center(u,instant=false){fx=u.x;fy=u.y;if(instant){cx=fx;cy=fy;}}
+ function center(u,instant=false){if(!touchUI.matches&&w>=650)anchorX=u.face===3?.615:.385;fx=u.x;fy=u.y;if(instant){cx=fx;cy=fy;}}
  function setZoom(value){zoom=Math.max(.58,Math.min(1.8,value));size();}
  function put(img,x,y,wid,hei){if(img)g.drawImage(img,x,y,wid,hei);}
  function fillTex(name,color,left,top,right,bottom){
@@ -88,7 +90,7 @@ export function createField(ctx,b,canvas){
   const x=u.x+(motion?.kind==='walk'?(a.x-u.x)*(1-frac):0),y=u.y+(motion?.kind==='walk'?(a.y-u.y)*(1-frac):0);
   const [px,py]=screen(x,y);if(px<-sx*2||px>w+sx*2||py<-sy*2||py>h+sy*3)return;
   g.fillStyle='rgba(39,29,16,.44)';g.beginPath();g.ellipse(px,py+sy*.25,sx*.29,sy*.10,0,0,Math.PI*2);g.fill();
-  if(u.id===b.active){g.strokeStyle='#fce4a1';g.lineWidth=2;g.beginPath();g.ellipse(px,py+sy*.24,sx*.38,sy*.16,0,0,Math.PI*2);g.stroke();}
+
   const [id,index,flip]=actorFrame(u,t,motion),img=image(id);let top=py-sy*.9;
   if(img){
    let tx=0,ty=0,tw=img.width,th=img.height,fx=.5,fy=1,height;
@@ -99,7 +101,15 @@ export function createField(ctx,b,canvas){
    }else height=sx*(u.art===10?1.25:u.art===20?1.7:1.03);
    const width=height*tw/th;g.save();g.translate(px,py+sy*.32);if(flip)g.scale(-1,1);
    if(motion?.kind==='hurt')g.rotate((u.face===3?-1:1)*Math.sin(frac*Math.PI)*.11);
-   g.imageSmoothingEnabled=false;g.drawImage(img,tx,ty,tw,th,-fx*width,-fy*height,width,height);g.restore();
+   g.imageSmoothingEnabled=false;
+   if(u.id===b.active&&!motion){
+    const shift=Math.max(1,Math.round(sx*.025));const cache=outlines.get(img)||new Map();outlines.set(img,cache);
+    const k=tx+','+ty+','+tw+','+th;let outline=cache.get(k);
+    if(!outline){outline=document.createElement('canvas');outline.width=Math.ceil(tw);outline.height=Math.ceil(th);const og=outline.getContext('2d');
+     og.drawImage(img,tx,ty,tw,th,0,0,outline.width,outline.height);og.globalCompositeOperation='source-in';og.fillStyle='#f13950';og.fillRect(0,0,outline.width,outline.height);cache.set(k,outline);}
+    for(const [dx,dy] of [[-shift,0],[shift,0],[0,-shift],[0,shift]])g.drawImage(outline,-fx*width+dx,-fy*height+dy,width,height);
+   }
+   g.drawImage(img,tx,ty,tw,th,-fx*width,-fy*height,width,height);g.restore();
    top=py+sy*.32-fy*height;
   }
   if(u.name==='장량'||u.art===10||u.art===20){g.fillStyle='rgba(23,23,18,.83)';g.font='bold '+Math.max(10,sx*.15)+'px HeavenBody,sans-serif';g.textAlign='center';const ww=g.measureText(u.name).width+8;g.fillRect(px-ww/2,top-21,ww,15);g.fillStyle='#fff2cf';g.fillText(u.name,px,top-10);}
@@ -107,8 +117,9 @@ export function createField(ctx,b,canvas){
  }
  function draw(now,visual){
   size();cx+=(fx-cx)*.20;cy+=(fy-cy)*.20;g.setTransform(dpr,0,0,dpr,0,0);g.imageSmoothingEnabled=true;terrain();
-  for(const p of visual.moves?.values()||[]){const end=p.at(-1);tile(...end,'rgba(119,209,223,.28)');}
+  for(const p of visual.moves?.values()||[]){const end=p.at(-1);tile(...end,'rgba(171,200,211,.41)');}
   for(const v of visual.targets||[])tile(v.x,v.y,'rgba(212,72,55,.43)');
+  if(visual.path&&visual.targetCell)for(const [x,y] of visual.path)tile(x,y,'rgba(239,215,155,.24)');
   if(visual.targetCell)tile(visual.targetCell.x,visual.targetCell.y,'rgba(255,226,152,.50)');
   const actors=[...art.map(p=>({y:p.y,paint:()=>prop(p)})),...b.units.filter(u=>u.hp>0).map(u=>({y:u.y+.03,paint:()=>unit(u,now,visual)}))];
   actors.sort((a,b)=>a.y-b.y);for(const a of actors)a.paint();
@@ -122,4 +133,3 @@ export function createField(ctx,b,canvas){
  }
  return {draw,screen,cell,pan,center,setZoom,get zoom(){return zoom},size};
 }
-

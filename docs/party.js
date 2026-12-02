@@ -1,6 +1,6 @@
-import {careers,items} from './party-data.js?v=1ca7db63e3f270';
-import {skillCatalog} from './battle-data.js?v=1ca7db63e3f270';
-import {art} from './story-data.js?v=1ca7db63e3f270';
+import {careers,items} from './party-data.js?v=89902f8008e94c';
+import {skillCatalog} from './battle-data.js?v=89902f8008e94c';
+import {careerPages,careerUV} from './party-art-data.js?v=89902f8008e94c';
 
 const heroes = {
   0:['한진우',0,0,1,'Han_Neutral',[1,10,20]],1:['유복',1,4,1,'YubokWarm',[2,10,20]],
@@ -12,7 +12,6 @@ const itemById=new Map(items.map(i=>[i.id,i]));
 const disciplines=['검술','창술','궁술','부월술','권법','암기술','화공 문장','풍공 문장','뇌공 문장','회복 문장','보조 문장','금술 문장','소환 문장'];
 const thresholds=[0,20,40,70,110,160,220,300];
 const traits=['기마','수상 이동','비행','숲 통과','축지','자동 반격','검술 HP 무소모','피해 흡수','영기 지원','분전'];
-const groupNames=['무장','술법 · 의술','척후 · 궁병','독립 · 전승'];
 const attrNames=['완력','지력','민첩','통솔','기본 최대 HP','기본 최대 MP'];
 const slotNames=['무기','방어구','장신구'];
 const isBrother=id=>id>=2&&id<=4;
@@ -132,93 +131,157 @@ let shown;
 export function openPartyMenu(ctx,opts={}){
   if(shown?.isConnected&&shown.open){shown.close();return}
   if(!document.querySelector('link[data-party-css]')){
-    const css=node('link');css.rel='stylesheet';css.href=new URL('./party.css?v=1ca7db63e3f270',import.meta.url).href;css.dataset.partyCss='';document.head.append(css)}
+    const css=node('link');css.rel='stylesheet';css.href=new URL('./party.css?v=89902f8008e94c',import.meta.url).href;css.dataset.partyCss='';document.head.append(css)}
   const members=Array.from(new Set((opts.members??(ctx.state.seolaJoined?[0,1,5,6]:[0,1,5])).map(memberId).filter(id=>id!==null)));
   if(!members.length)return;
   const dlg=node('dialog','party-menu');shown=dlg;dlg.setAttribute('aria-label','장수 정보');
-  let selected=members.includes(memberId(opts.selected))?memberId(opts.selected):members[0],tab=0,slot=0,candidate,group,notice='';
+  let selected=members.includes(memberId(opts.selected))?memberId(opts.selected):members[0],tab=0,slot=0,candidate,notice='';
   const canEquip=opts.editable!==false;
   const canPromote=canEquip&&(opts.canPromote??(ctx.state.scene!=='Chapter00_Worldmap'&&ctx.state.scene!=='Chapter00_ShiqiaoVillage'));
   const sourceUnit=id=>opts.members?.find(m=>typeof m==='object'&&unitId(m)===id);
   const name=id=>sourceUnit(id)?.name??(opts.members?.includes('노병')&&id===1?'노병':heroes[id][0]);
-  const tabs=['장수 정보','장비','전직','수련'];
   const atlas=ctx.asset(gearAtlas);
   function apply(patch,success){if(patch&&ctx.save(patch)!==false){notice=success;return true}
     notice='저장하지 못했습니다. 다시 시도해 주세요.';return false}
-  function show(){
-    const p=partyRecord(ctx.state,selected),c=careers[p.classId],bro=isBrother(selected),v=sourceUnit(selected);
-    const xp=ctx.state.battleGrowth?.[heroes[selected][1]]?.xp??v?.xp??0;
-    const frame=node('div','party-frame'),head=node('header','party-head');
-    head.append(node('h2','',tabs[tab]),button('닫기',()=>dlg.close(),'party-close'));
-    const roster=node('nav','party-roster');roster.setAttribute('aria-label','장수 선택');
-    for(const id of members){const b=button(name(id),()=>{selected=id;candidate=group=undefined;notice='';show()},id===selected?'active':'');
-      b.setAttribute('aria-pressed',String(id===selected));roster.append(b)}
-    const body=node('main','party-body'),profile=node('aside','party-person');
-    const portrait=node('img','party-portrait');portrait.alt='';portrait.src=ctx.asset(art[heroes[selected][4]]);profile.append(portrait);
-    const identity=node('div','party-id');identity.append(node('small','',c.Name+'  ·  Lv.'+p.level),node('strong','',name(selected)));
-    profile.append(identity);
-    const sheet=node('section','party-sheet'),tabbar=node('nav','party-tabs');tabbar.setAttribute('aria-label','장수 메뉴');
-    tabs.forEach((label,i)=>{const b=button(label,()=>{tab=i;candidate=group=undefined;notice='';show()},tab===i?'active':'');
-      b.setAttribute('aria-pressed',String(tab===i));tabbar.append(b)});
-    const article=node('section','party-scroll');article.tabIndex=-1;
-    if(tab===0){
-      const base={0:[240,38,19],1:[220,36,17],5:[195,31,20],6:[260,32,23],2:[560,52,27],3:[620,58,26],4:[680,60,24]}[selected];
-      const preview={art:heroes[selected][1],hp:base[0],maxHP:base[0],attack:base[1],speed:base[2],agility:14,budget:100,mp:40,tp:100,armor:0,steps:4};if(!bro)applyPartyStats(preview,ctx.state);
-      const stats=node('div','party-stats');
-      const active=bro&&v?v:preview;
-      [['체력',active.maxHP],['마력',active.maxMP??active.mp],['공격',active.attack],['민첩',active.agility],['행동 TP',active.budget],['방어',Math.round(100*(active.armor??0))+'%'],['기동',active.steps+'칸'],['경험치',xp+' / 100']].forEach(([s,n])=>stats.append(pair(s,n)));
-      article.append(panelTitle('전투 능력'),stats,panelTitle('수련 능력'));
-      const attrs=node('div','party-stats');p.attrs.forEach((n,i)=>attrs.append(pair(attrNames[i],n)));article.append(attrs);
-      if(c.Traits)article.append(node('p','party-hint',traits.filter((t,i)=>c.Traits&(1<<i)).join(' · ')));
-      if(bro)article.append(node('p','party-hint','지원군 고유 무장'));
-    }else if(tab===1){
-      if(bro){article.append(panelTitle('지원군 고유 무장'),node('p','party-hint','이 장수의 장비는 교체할 수 없습니다.'))}
-      else{
-        const eq=equipment(ctx.state,selected),slots=node('div','party-slots');
-        slotNames.forEach((s,i)=>{const current=itemById.get(eq[i]);const b=button('',()=>{slot=i;candidate=undefined;notice='';show()},slot===i?'active':'');
-          b.append(itemIcon(current?.id,atlas),node('small','',s),node('strong','',current?.name??'장비 없음'));slots.append(b)});article.append(slots,panelTitle('군수물품'));
-        const inv=stock(ctx.state),list=node('div','party-supplies');
-        const options=Array.from(new Set(inv)).map(n=>itemById.get(n)).filter(it=>it&&it.slot===slot&&(it.weapon<0||it.weapon===c.Weapon));
-        for(const it of options){const b=button('',()=>{candidate=it.id;notice='';show()},candidate===it.id?'active':'');b.append(itemIcon(it.id,atlas),node('span','',it.name),node('small','','×'+inv.filter(n=>n===it.id).length));list.append(b)}
-        if(!options.length)list.append(node('p','party-hint','이 칸에 장착할 수 있는 보관 장비가 없습니다.'));
-        article.append(list);const it=itemById.get(candidate);
-        if(it){article.append(node('p','party-hint',it.detail));const b=button('장착',()=>{
-          if(apply(equipPatch(ctx.state,selected,it.id),it.name+' 장착 완료'))candidate=undefined;show()},'party-primary');
-          b.disabled=!canEquip||!equipPatch(ctx.state,selected,it.id);article.append(b)}
-        if(!canEquip)article.append(node('p','party-hint','전투가 끝나면 장비를 교체할 수 있습니다.'));
-      }
-    }else if(tab===2){
-      candidate??=p.classId;group??=careers[candidate].Group;
-      const groups=node('div','party-groups');groupNames.forEach((label,i)=>{const b=button(label,()=>{group=i;candidate=careers.find(x=>x.Group===i).ID;notice='';show()},group===i?'active':'');groups.append(b)});
-      article.append(groups);const listing=node('div','party-class-select'),select=node('select');select.setAttribute('aria-label','병과 선택');
-      for(const option of careers.filter(x=>x.Group===group)){const op=node('option','',option.Name+(p.classId===option.ID?' · 현재':''));op.value=option.ID;op.selected=candidate===option.ID;select.append(op)}
-      select.addEventListener('change',()=>{candidate=Number(select.value);notice='';show()});
-      listing.append(select);article.append(listing);const tgt=careers[candidate],req=conditions(p,selected,tgt),g=growth(tgt);
-      article.append(node('p','party-description',tgt.Detail),node('p','party-hint','레벨당 HP +'+g[0]+'  ·  MP +'+g[1]+(tgt.Traits?'  /  '+traits.filter((t,i)=>tgt.Traits&(1<<i)).join(' · '):'')),panelTitle('전직 조건'));
-      const rows=node('div','party-require');for(const r of req){const line=node('div',r.met?'met':'unmet');
-        line.append(node('span','',r.name),node('strong','',(r.need===undefined?'':r.value+' / '+r.need+'  ')+(r.met?'충족':'부족')));rows.append(line)}article.append(rows);
-      const b=button(p.classId===tgt.ID?'현재 병과':'전직 확정',()=>{apply(promotePatch(ctx.state,selected,tgt.ID),tgt.Name+' 전직 완료');show()},'party-primary');
-      b.disabled=bro||!canPromote||p.classId===tgt.ID||req.some(r=>!r.met);article.append(b);
-      if(!canPromote)article.append(node('p','party-hint','전직은 전투 승리 후 정비에서 할 수 있습니다.'));
-    }else{
-      article.append(panelTitle('무기 · 문장 수련'));const trains=node('div','party-training');
-      for(let d=0;d<13;d++){if(!p.training[d]&&(d<6?d!==c.Weapon:!cap(c,d-6)))continue;
-        const r=rank(p,d),threshold=d<6?thresholds[Math.min(7,r+1)]:Math.max(100,Math.min(2,r+1)*100);
-        const line=node('div');line.append(pair(disciplines[d]+' '+r+'단계',p.training[d]+' / '+threshold));
-        const bar=node('progress');bar.max=threshold;bar.value=p.training[d];bar.setAttribute('aria-label',disciplines[d]);line.append(bar);trains.append(line)}
-      article.append(trains,node('p','party-hint','일반 공격 +1 · 기술 사용 +2 · 한 차례에 최대 +2'),panelTitle('기술 · 술법'));
-      const skills=node('div','party-study');const earned=eligibleSkills(p);
-      for(const s of skillCatalog.filter(s=>s.job===c.Job||s.job==='Strategist'&&magicTier(p,school(s.id))>0)){
-        const have=earned.includes(s),row=node('details','party-skill'+(have?'':' locked')),summary=node('summary');
-        const d=s.job==='Strategist'?school(s.id)+6:c.Weapon;
-        summary.append(node('strong','',s.name),node('span','',have?'사용 가능':disciplines[d]+' '+required(s)+'단계'));row.append(summary,node('p','',s.desc));skills.append(row)}
-      article.append(skills);
-    }
-    if(notice){const feedback=node('p','party-feedback',notice);feedback.setAttribute('role','status');article.prepend(feedback)}
-    const oldScroll=dlg.querySelector('.party-scroll'),anchor=oldScroll?.dataset.anchor===selected+':'+tab?oldScroll.scrollTop:0;
-    article.dataset.anchor=selected+':'+tab;sheet.append(tabbar,article);body.append(profile,sheet);frame.append(head,roster,body);
-    dlg.replaceChildren(frame);article.scrollTop=anchor;
+  let more=false;
+  const faces={
+    0:'/Game/ThreeKingdoms/ChapterZero/Battle/T_AlliedProfiles',1:'/Game/ThreeKingdoms/ChapterZero/Battle/T_AlliedProfiles',
+    2:'/Game/ThreeKingdoms/PortraitHUD/T_LiuBattleProfile',3:'/Game/ThreeKingdoms/PortraitHUD/T_GuanBattleProfile',4:'/Game/ThreeKingdoms/PortraitHUD/T_ZhangBattleProfile',
+    5:'/Game/ThreeKingdoms/PortraitHUD/T_LingBattleProfile',6:'/Game/ThreeKingdoms/ChapterZero/DialogueOpening/Teahouse/T_SeolaProfile'
+  };
+  const classAtlases=['/Game/ThreeKingdoms/WarCouncil/T_CareerMartial','/Game/ThreeKingdoms/WarCouncil/T_CareerMystic','/Game/ThreeKingdoms/WarCouncil/T_CareerScout','/Game/ThreeKingdoms/WarCouncil/T_CareerHeritageA','/Game/ThreeKingdoms/WarCouncil/T_CareerHeritageB'];
+  function portrait(id){
+    const b=node('i','party-face');b.setAttribute('aria-hidden','true');b.style.backgroundImage='url("'+ctx.asset(faces[id])+'")';
+    if(id<2){b.style.backgroundSize='200% 100%';b.style.backgroundPosition=id===0?'left center':'right center'}
+    return b;
   }
+  function sprite(id){
+    const el=node('i','career-figure'),img=node('span');el.setAttribute('aria-hidden','true');el.append(img);
+    if(id===55){img.style.backgroundImage='url("'+ctx.asset('/Game/ThreeKingdoms/ChapterZero/Battle/FourWarriors/T_LiuIdle')+'")';return el}
+    const [u,v,w,h,a,bodyFraction]=careerUV[id],f=Math.min(1,.68/bodyFraction);
+    const atlasIndex=id<10?0:id<22?1:id<31?2:id<43?3:4;
+    Object.assign(img.style,{backgroundImage:'url("'+ctx.asset(classAtlases[atlasIndex])+'")',backgroundSize:100/w+'% '+100/h+'%',backgroundPosition:100*u/(1-w)+'% '+100*v/(1-h)+'%',height:100*f+'%',aspectRatio:String(a)});
+    return el;
+  }
+  function changeTab(i){tab=i;candidate=undefined;more=false;notice='';show()}
+  function choose(id){selected=id;candidate=undefined;notice='';show()}
+  function action(label,fn,cls='',aria){
+    const b=button(label,fn,cls);if(aria)b.setAttribute('aria-label',aria);return b;
+  }
+  function show(){
+    const p=partyRecord(ctx.state,selected),c=careers[p.classId],bro=isBrother(selected),unit=sourceUnit(selected);
+    const xp=ctx.state.battleGrowth?.[heroes[selected][1]]?.xp??unit?.xp??0;
+    function statsFor(state){
+      if(bro&&unit)return unit;
+      const base={0:[240,38,19],1:[220,36,17],5:[195,31,20],6:[260,32,23],2:[560,52,27],3:[620,58,26],4:[680,60,24]}[selected];
+      const u={art:heroes[selected][1],hp:base[0],maxHP:base[0],attack:base[1],speed:base[2],agility:p.attrs[2],budget:100,mp:p.attrs[5],tp:100,armor:0,steps:4};
+      if(!bro)applyPartyStats(u,state);return u;
+    }
+    const current=statsFor(ctx.state),frame=node('div','party-frame'),head=node('header','party-head'),body=node('main','party-body');
+    const nav=node('nav','party-tabs');nav.setAttribute('aria-label','장수 메뉴');
+    const foot=node('footer','party-footer'),messages=node('div','party-message');
+    head.append(node('h2','',tab===3?'기술 · 술법 수련':'장수 기록'),node('small','',tab===3?'배운 기술과 문장은 전직해도 남습니다.':'광종  /  OFFICERS'),node('span','','인물 · 병과 · 장비'));
+    let help='',fine='';
+    for(const [i,num,label,en] of [[2,'01','전직','CLASS'],[0,'02','인물 선택','CHARACTER'],[1,'03','장비','EQUIP']]){
+      const b=action('',()=>changeTab(i),i===tab?'active':'',i===0?'인물 선택':label);b.setAttribute('aria-pressed',String(i===tab));
+      b.append(node('b','',num+'   '+label),node('small','',en));nav.append(b);
+    }
+    function panel(title,subtitle,num){
+      const n=node('section','party-panel');if(num)n.append(node('small','party-no',num));
+      if(title)n.append(panelTitle(title));if(subtitle)n.append(node('small','party-subhead',subtitle));return n;
+    }
+    function rosterPanel(){
+      const roster=panel('장수 선택','PARTY  /  '+String(members.length).padStart(2,'0'),'02');
+      const list=node('nav','party-roster');list.setAttribute('aria-label','장수 선택');
+      members.forEach((id,i)=>{const rec=partyRecord(ctx.state,id),b=action('',()=>choose(id),id===selected?'active':'',name(id));b.setAttribute('aria-pressed',String(id===selected));
+        const data=node('span','party-row-name'),level=node('span','party-row-level');
+        data.append(node('b','',name(id)),node('small','',careers[rec.classId].Name));level.append(node('b','','Lv.'+String(rec.level).padStart(2,'0')),node('small','',isBrother(id)?'지원군':'아군'));
+        b.append(node('small','party-idx',String(i+1).padStart(2,'0')),portrait(id),data,level);list.append(b)});
+      roster.append(list);if(members.length<4){const tail=node('div','party-row-tail');tail.append(node('b','','함께 싸우는 이름들'),node('p','','선택한 장수의 능력과 장비를 확인하세요.'));roster.append(tail)}return roster;
+    }
+    const equipping=tab===1,it=equipping?itemById.get(candidate):null,patch=it?equipPatch(ctx.state,selected,it.id):null;
+    function equipItem(item){const updated=equipPatch(ctx.state,selected,item.id);
+      if(canEquip&&updated&&apply(updated,item.name+' 장착 완료'))candidate=undefined;show()}
+    function detailPanel(){
+      const n=panel(null,null,'03'),top=node('div','party-card-head'),id=node('div','party-identity'),title=node('div','party-name');
+      title.append(node('strong','',name(selected)));
+      if(equipping){for(const [sign,offset] of [['‹',-1],['›',1]])title.append(action(sign,()=>choose(members[(members.indexOf(selected)+offset+members.length)%members.length]),'party-step',offset<0?'이전 장수':'다음 장수'))}
+      const lv=node('div','party-level');lv.append(node('b','',c.Name),node('b','','Lv.'+String(p.level).padStart(2,'0')));
+      const hp=unit?.hp??current.maxHP,mp=unit?.mp??current.maxMP??current.mp,bar=node('i','party-life');bar.style.setProperty('--hp',100*hp/Math.max(1,current.maxHP)+'%');
+      const sub=node('div','party-level');sub.append(node('span','','MP  '+mp+' / '+(current.maxMP??current.mp)),node('small','','EXP '+String(xp).padStart(2,'0')+' / 100'));
+      id.append(title,lv,node('b','party-hp','HP  '+hp+' / '+current.maxHP),bar,sub);top.append(portrait(selected),id);n.append(top);
+      const grid=node('div','party-stats');let values;
+      if(equipping){
+        const after=patch?statsFor({...ctx.state,...patch}):current;
+        const gearValues=u=>[u.attack,Math.round((u.armor??0)*100),u.agility,u.budget,u.steps,u.range??(c.Job==='Bow'?5:c.Job==='Spear'?2:1)];
+        const old=gearValues(current),updated=gearValues(after);
+        values=['공격','방어 %','민첩','매 턴 행동 TP','이동','사거리'].map((s,i)=>[s,old[i]===updated[i]?old[i]:old[i]+' → '+updated[i],updated[i]-old[i]]);
+      }else values=more?disciplines.slice(0,6).map((s,i)=>[s,rank(p,i)]):[['공격',current.attack],['완력',p.attrs[0]],['통솔',p.attrs[3]],['방어 %',Math.round(100*(current.armor??0))],['민첩',current.agility],['지력',p.attrs[1]]];
+      values.forEach(([s,val,diff])=>{const row=pair(s,val);if(diff)row.classList.add(diff>0?'better':'worse');grid.append(row)});n.append(grid);
+      n.append(node('p','party-hint',equipping?'장비를 선택하면 장착 전후 능력치를 비교합니다.':more?'무기 수련 단계 · 병과가 바뀌어도 누적 수련은 유지됩니다.':'매 턴 행동 TP '+current.budget+'   ·   영력 '+(unit?.qi??0)+' / 200   ·   이동 '+current.steps+'칸'));
+      const holders=node('div','party-slots');slotNames.forEach((s,i)=>{const eq=itemById.get(equipment(ctx.state,selected)[i]);
+        const go=()=>{if(!equipping){changeTab(1);return}slot=i;candidate=undefined;show()};
+        const b=action('',go,(equipping&&slot===i?'active ':'')+(it?.slot===i&&patch?'can-equip':''));
+        b.append(node('small','',s),itemIcon(eq?.id,atlas),node('b','',eq?.name??(bro?['고유 무기','고유 갑옷','고유 무장'][i]:'없음')));
+        b.addEventListener('dragover',e=>{if(canEquip)e.preventDefault()});b.addEventListener('drop',e=>{e.preventDefault();const item=itemById.get(Number(e.dataTransfer.getData('text/plain')));if(item?.slot===i)equipItem(item)});holders.append(b)});
+      n.append(holders);
+      if(!equipping){const cmds=node('div','party-detail-actions');cmds.append(node('small','',bro?'중립 지원군 · 변경 불가':canPromote?'승리 후 정비':'행군 중 열람'));
+        const study=action('기술 · 술법 목록',()=>changeTab(3),'party-primary','수련');cmds.append(study,action(more?'기본 능력치':'수련 능력치  +',()=>{more=!more;show()},'party-light'));n.append(cmds)}
+      return n;
+    }
+    if(tab===0){body.append(rosterPanel(),detailPanel());help='장수를 선택해 능력과 장비를 확인하세요.'}
+    if(tab===1){
+      const n=panel('군수물품','SUPPLIES','04'),stocked=stock(ctx.state),list=node('div','party-supplies');
+      for(const id of new Set(stocked)){const item=itemById.get(id);if(!item)continue;
+        const b=action('',()=>{candidate=id;slot=item.slot;notice='';show()},candidate===id?'active':'',item.name);
+        b.draggable=canEquip;b.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',String(id));e.dataTransfer.effectAllowed='move'});
+        const line=node('span');line.append(node('b','',item.name),node('small','',slotNames[item.slot]+'   ×'+stocked.filter(v=>v===id).length));b.append(itemIcon(id,atlas),line);list.append(b)}
+      n.append(list);if(!stocked.length)n.append(node('p','party-hint','보관 중인 장비가 없습니다.'));
+      const details=node('div','party-meta');if(it)details.append(node('b','',it.name),node('p','',it.detail));n.append(details);
+      const equip=action('선택한 장비 장착',()=>equipItem(it),'party-primary','장착');equip.disabled=!canEquip||!patch;n.append(equip);
+      body.append(detailPanel(),n);help=canEquip?'공용 군수물품 · 장수를 바꾸어 장비를 나눠 착용하세요.':'전투 중 열람 · 장비 교체는 정비에서 가능합니다.';fine='끌어서 장착 / 선택 후 장착 버튼 · 장비와 보유 수량은 다음 전투에도 이어집니다.';
+    }
+    if(tab===2){
+      candidate??=p.classId;const target=careers[candidate],page=careerPages.find(k=>k.nodes.some(([id])=>id===candidate)),req=conditions(p,selected,target);
+      const n=panel(null,null,'01'),pages=node('div','party-groups');
+      careerPages.filter(v=>v.group===page.group).forEach(v=>pages.append(action(v.name,()=>{candidate=v.nodes[0][0];show()},v===page?'active':'')));n.append(pages,panelTitle('병과 선택'));
+      const path=node('div','party-class-path'),reqs=node('div','party-require');req.forEach(r=>{const row=node('div',r.met?'met':'unmet');row.append(node('small','',r.name),node('b','',r.need===undefined?r.met?'충족':'부족':r.value+' / '+r.need));reqs.append(row)});
+      const board=node('div','party-class-board');board.style.setProperty('--rows',page.rows);
+      for(const [id,x,y] of page.nodes){const career=careers[id],available=!conditions(p,selected,career).some(r=>!r.met);
+        const tile=action('',()=>{candidate=id;notice='';show()},(id===candidate?'active ':'')+(available||id===p.classId?'available':''),career.Name);
+        tile.style.left=(x*24.6)+'%';tile.style.top=100*y/page.rows+'%';tile.append(sprite(id),node('b','',career.Name));board.append(tile)}
+      path.append(reqs,board);n.append(path);
+      const groups=node('div','party-groups career-groups');['무장','술법','척후','전승'].forEach((s,i)=>groups.append(action(s,()=>{candidate=careerPages.find(v=>v.group===i).nodes[0][0];show()},page.group===i?'active':'')));
+      n.append(node('b','party-class-label',target.Name),groups);body.append(n,rosterPanel());help=c.Name+'  →  '+target.Name;
+      fine=target.Detail+(canPromote?'':'  ·  전직은 승리 후 정비에서 가능합니다.');
+      const promote=action(p.classId===target.ID?'현재 병과':'전직 확정',()=>{apply(promotePatch(ctx.state,selected,target.ID),target.Name+' 전직 완료');show()},'party-primary');promote.disabled=bro||!canPromote||p.classId===target.ID||req.some(r=>!r.met);foot.append(promote);
+    }
+    if(tab===3){
+      const sidebar=panel('무기 수련',c.Name+'   ·   Lv.'+p.level+'   ·   경험치 '+xp+' / 100'),seals=panel('술법 · 전문 계열과 계승 문장');
+      const chooseOfficer=node('div','party-groups');for(const id of members)chooseOfficer.append(action(name(id),()=>choose(id),id===selected?'active':''));sidebar.append(chooseOfficer);
+      for(let d=0;d<13;d++){if(!p.training[d]&&(d<6?d!==c.Weapon:!cap(c,d-6)))continue;
+        const r=rank(p,d),threshold=d<6?thresholds[Math.min(7,r+1)]:Math.max(100,Math.min(2,r+1)*100),grouping=d<6?sidebar:seals;
+        grouping.append(pair(disciplines[d]+' '+r+'단계',p.training[d]+' / '+threshold));}
+      const earned=eligibleSkills(p),columns=[node('div','party-study'),node('div','party-study')];
+      for(const s of skillCatalog.filter(s=>s.job===c.Job||s.job==='Strategist'&&magicTier(p,school(s.id))>0)){
+        const magic=s.job==='Strategist',d=magic?school(s.id)+6:c.Weapon;const row=node('details','party-skill'+(earned.includes(s)?'':' locked')),summary=node('summary');
+        summary.append(node('b','',s.name),node('small','',earned.includes(s)?'습득':disciplines[d]+' '+required(s)+'단계 필요'));row.append(summary,node('p','',s.desc));columns[+magic].append(row)}
+      sidebar.append(columns[0]);seals.append(node('p','party-hint','문장 100 / 200 · 전문 단계 +1 · 다른 직업에서는 TP 두 배'),columns[1]);
+      if(!columns[1].childElementCount)seals.append(node('p','party-hint','현재 습득한 술법이 없습니다. 술법 병과에서 문장을 수련하세요.'));
+      body.append(sidebar,seals);help='실전 공격 +1 / 기술 +2 · 자기 차례당 최대 2 · 레벨업 +5';
+    }
+    messages.append(node('b','',notice||help),node('small','',fine));if(notice)messages.setAttribute('role','status');
+    foot.prepend(messages);foot.append(action('나가기   Esc',()=>dlg.close(),'party-light party-close','닫기'));
+    frame.dataset.tab=String(tab);frame.append(head,body,nav,foot);
+    const scrolls=[...dlg.querySelectorAll('.party-panel')].map(n=>n.scrollTop),anchor=selected+':'+tab;
+    const active=document.activeElement,focusLabel=dlg.contains(active)?active.getAttribute('aria-label')||active.textContent:null;
+    const restore=dlg.dataset.anchor===anchor;dlg.dataset.anchor=anchor;dlg.replaceChildren(frame);
+    if(restore)[...body.children].forEach((n,i)=>n.scrollTop=scrolls[i]||0);
+    if(focusLabel){const buttons=[...frame.querySelectorAll('button:not(:disabled)')];
+      const target=buttons.find(b=>(b.getAttribute('aria-label')||b.textContent)===focusLabel);
+      (target||frame.querySelector('.party-tabs .active'))?.focus({preventScroll:true});}
+  }
+
   dlg.addEventListener('keydown',e=>{e.stopPropagation();if(['Escape','j','J'].includes(e.key)){e.preventDefault();dlg.close()}});
   dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
   dlg.addEventListener('close',()=>{if(shown===dlg)shown=undefined;dlg.remove();opts.onClose?.()},{once:true});

@@ -1,4 +1,4 @@
-import {art, originalSizes, sounds, storyRows, flagPrelude} from "./story-data.js?v=1ca7db63e3f270";
+import {art, originalSizes, sounds, storyRows, flagPrelude} from "./story-data.js?v=89902f8008e94c";
 
 const opening = "Chapter00_IllustratedOpening";
 const afterVictory = "Chapter00_AfterVictory";
@@ -38,7 +38,7 @@ function storyCSS() {
   if (!document.querySelector("link[data-story-ui]")) {
     const sheet = element("link");
     sheet.rel = "stylesheet";
-    sheet.href = new URL("./story.css?v=1ca7db63e3f270",import.meta.url).href;
+    sheet.href = new URL("./story.css?v=89902f8008e94c",import.meta.url).href;
     sheet.dataset.storyUi = "";
     document.head.append(sheet);
   }
@@ -53,6 +53,31 @@ function painting(ctx, name, cls) {
 function urlStyle(url) {
   return "url(" + JSON.stringify(url) + ")";
 }
+const plaqueAtlas="/Game/ThreeKingdoms/ChapterZero/UI/BattleFieldStandard/T_FieldStandard";
+const flagLettering="/Game/ThreeKingdoms/ChapterZero/UI/FlagLettering/T_FlagLettering";
+function slice(node,url,x,y,w,h,atlasW,atlasH) {
+  Object.assign(node.style,{backgroundImage:urlStyle(url),backgroundSize:100*atlasW/w+"% "+100*atlasH/h+"%",
+    backgroundPosition:100*x/(atlasW-w)+"% "+100*y/(atlasH-h)+"%"});
+}
+function paperFrame(ctx,host,woven=false) {
+  const frame=element("span","story-paper");frame.setAttribute("aria-hidden","true");
+  const xs=[54,264,1911,2121],ys=[125,157,569,601],url=ctx.asset(art.ManuscriptPanel);
+  for(let y=0;y<3;y++)for(let x=0;x<3;x++){
+    const cell=element("i");
+    slice(cell,url,xs[x],ys[y],xs[x+1]-xs[x],ys[y+1]-ys[y],2173,724);frame.append(cell);
+  }
+  if(woven)frame.append(element("i","story-band top"),element("i","story-band bottom"));
+  host.prepend(frame);
+}
+function saveLauncher(ctx,beforeOpen){
+  const b=button("저장 · 불러오기",()=>{beforeOpen?.();if(ctx.saveMenu)ctx.saveMenu();else ctx.pauseMenu()});
+  b.className="story-save";slice(b,ctx.asset(plaqueAtlas),16,690,709,168,1024,1024);return b;
+}
+function actionKey(label,key,onClick){
+  const b=button(label,onClick);b.setAttribute("aria-label",label);
+  if(key)b.append(element("kbd","",key));return b;
+}
+const touchStory=()=>matchMedia("(pointer:coarse)").matches;
 function loc(id, scene) {
   if (id === mainArmy) return "廣宗  /  의용군 본군 · 총공격 준비";
   if (id === orders) return "廣宗  /  " + ["작전 천막","별동대의 임무","새벽 · 서쪽 보급로"][scene];
@@ -176,15 +201,26 @@ function showChronicle(ctx) {
   const heading=element("div","chronicle-title");
   heading.append(element("small","","C H A P T E R   0"),element("strong","","세 번째 북소리"));
   const note=element("div","chronicle-note");
-  const year=element("strong","","184년");
-  const desc=element("p","","황건군이 반란을 일으켰지만, 관군이 반격에 나서면서 싸움의 흐름이 바뀌었다. 대장 장각은 죽고 광종성은 포위됐다. 남은 황건군은 성을 빠져나갈 길을 찾고 있었다.");
-  note.append(year,desc,element("small","","화면을 눌러 계속"));
+  const year=element("div","chronicle-year");
+  year.append(element("small","","서기"),element("strong","","184년"));
+  const desc=element("div","chronicle-copy");
+  desc.append(element("p","","황건군이 반란을 일으켰지만, 관군이 반격에 나서면서 싸움의 흐름이 바뀌었다."),element("p","","대장 장각은 죽고 광종성은 포위됐다. 남은 황건군은 성을 빠져나갈 길을 찾고 있었다."));
+  note.append(year,desc,element("small","chronicle-advance",touchStory()?"화면을 눌러 계속":"왼쪽 클릭으로 계속"));
   const label=element("div","chronicle-place");
   label.append(element("strong","","광종"),element("small","","廣宗"));
-  stage.append(map,seal,city);
+  const atlas=element("div","chronicle-atlas");
+  const labels=element("div","chronicle-labels");
+  for(const [name,x,y] of [["광종",65,34],["낙양",51,46],["장안",40,47]]){
+    const place=element("span","",name);place.style.left=x+"%";place.style.top=y+"%";labels.append(place);
+  }
+  const trails=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  trails.setAttribute("viewBox","0 0 1920 1080");trails.setAttribute("preserveAspectRatio","none");trails.classList.add("chronicle-trails");
+  for(const d of ["M1162 162C1235 129 1311 198 1315 275","M1498 253C1425 242 1442 322 1325 335","M1436 504C1444 463 1338 464 1306 394"]){
+    const path=document.createElementNS(trails.namespaceURI,"path");path.setAttribute("d",d);path.setAttribute("pathLength","1");trails.append(path);
+  }
+  atlas.append(map,trails,seal,labels);stage.append(atlas,city);
   view.append(heading,note,label);
-  const menu=button("메뉴",()=>ctx.pauseMenu());
-  menu.className="chronicle-menu";view.append(menu);
+  view.append(saveLauncher(ctx,()=>persist()));
   let travel=-1, frame=0, finished=false, beat=0, last=performance.now(), elapsed=0;
   const saved=ctx.state.storyBookmark;
   if (saved?.scene==="Chapter00_ThirdDrum") {
@@ -194,7 +230,7 @@ function showChronicle(ctx) {
   }
   const persist=()=>ctx.save({storyBookmark:{scene:"Chapter00_ThirdDrum",elapsed,travel}});
   const advance=()=>{
-    if (finished||!view.isConnected)return;
+    if (finished||!view.isConnected||paused(ctx))return;
     if (travel>=2.8) {finish();return;}
     if (travel<0 && elapsed>=7.4) {travel=0;ctx.sound(sounds.MapRush,.48);persist();}
   };
@@ -202,7 +238,11 @@ function showChronicle(ctx) {
     if(finished)return;
     finished=true;ctx.save({storyBookmark:null});ctx.go(opening);
   }
-  const key=e=>{if(["Enter"," "].includes(e.key)&&!e.repeat&&!e.defaultPrevented&&document.activeElement?.tagName!=="BUTTON"){e.preventDefault();advance();}};
+  const key=e=>{
+    if(e.repeat||e.defaultPrevented||paused(ctx))return;
+    if(e.key==="Escape"){e.preventDefault();persist();ctx.pauseMenu();return}
+    if(["Enter"," "].includes(e.key)&&document.activeElement?.tagName!=="BUTTON"){e.preventDefault();advance();}
+  };
   const tap=e=>{if(!e.target.closest("button"))advance();};
   document.addEventListener("keydown",key);view.addEventListener("click",tap);
   let arrival=false, cloth=false, steps=false;
@@ -214,11 +254,14 @@ function showChronicle(ctx) {
       if(beat===0&&elapsed>=3){ctx.sound(sounds.WarDrum,.85);beat++;}
       if(beat===1&&elapsed>=5.2){ctx.sound(sounds.WarDrum,1);beat++;}
       heading.hidden=elapsed<2||elapsed>=6.8;seal.hidden=elapsed<3||travel>1.6;
+      labels.hidden=elapsed<6.8||travel>=0;
+      [...trails.children].forEach((path,i)=>path.style.strokeDashoffset=String(1-Math.max(0,Math.min(1,(elapsed-5.2)/1.35*3-i))));
       note.hidden=elapsed<7.4||travel>=0;label.hidden=travel<2.8;
       if(elapsed>=24.4&&travel<0)advance();
       if(travel>=0){
         travel+=dt;
-        const k=Math.min(1,Math.max(0,(travel-.45)/2.65));map.style.transform="scale("+Math.exp(Math.log(15)*k*k*(3-2*k))+")";
+        const k=Math.min(1,Math.max(0,(travel-.45)/2.65));const pan=Math.min(1,travel/1.1);
+        atlas.style.transform="translate("+(-15*pan)+"%,"+(19*pan)+"%) scale("+Math.exp(Math.log(15)*k*k*(3-2*k))+")";
         city.style.opacity=Math.min(1,Math.max(0,(travel-2.15)/1.1));
         if(travel>=2.2&&!arrival){arrival=true;ctx.sound(sounds.GuangzongBattlefield,.72);ctx.music?.(sounds.SiegeTension,.55);}
         if(travel>=3.05&&!cloth){cloth=true;ctx.sound(sounds.Cloth,.21);}
@@ -228,7 +271,7 @@ function showChronicle(ctx) {
     }
     frame=requestAnimationFrame(tick);
   };
-  heading.hidden=note.hidden=label.hidden=seal.hidden=true;
+  heading.hidden=note.hidden=label.hidden=seal.hidden=labels.hidden=true;
   frame=requestAnimationFrame(tick);
   ctx.setCleanup(()=>{cancelAnimationFrame(frame);document.removeEventListener("keydown",key);view.removeEventListener("click",tap);});
 }
@@ -244,10 +287,10 @@ export function mountStory(ctx,id) {
   const controls=element("nav","story-tools");
   controls.setAttribute("aria-label","이야기 조작");
   const textBox=element("div","story-caption "+(ink.has(id)?"manuscript":"dark"));
-  if(ink.has(id)) textBox.style.setProperty("--manuscript",urlStyle(ctx.asset(art.ManuscriptPanel)));
+  if(ink.has(id))paperFrame(ctx,textBox,true);
   const name=element("strong","story-speaker");
   const words=element("div","story-words");
-  const hint=element("small","story-continue","눌러서 계속  ▾");
+  const hint=element("small","story-continue",touchStory()?"눌러서 계속":"클릭 / SPACE");hint.append(element("i","","▼"));
   textBox.append(name,words,hint);
   header.append(location,controls); view.append(header,textBox);
   const bookmark=ctx.state.storyBookmark;
@@ -259,11 +302,24 @@ export function mountStory(ctx,id) {
   let frame=0,last=performance.now(),elapsed=0,previousArt="",artElapsed=1,
     shown=0,message="",auto=false,hidden=false,dialog=null, finished=false,dirty=true,soundPlayed=false;
   let stageInfo,locationName;
-  const autoButton=button("자동",()=>{auto=!auto;autoButton.textContent=auto?"자동 켜짐":"자동";autoButton.setAttribute("aria-pressed",String(auto));});
+  const autoButton=actionKey("자동","A",()=>{auto=!auto;autoButton.firstChild.nodeValue=auto&&touchStory()?"자동 켜짐":"자동";autoButton.lastChild.textContent=auto?"ON":"A";autoButton.setAttribute("aria-pressed",String(auto));});
   autoButton.setAttribute("aria-pressed","false");
-  controls.append(button("숨김",()=>hide(true)),autoButton,button("기록",openLog),
-    button("건너뛰기",()=>confirmBox("이 장면을 건너뛸까요?",finish)),button("메뉴",()=>ctx.pauseMenu()));
-  function hide(value){hidden=value;header.hidden=value;textBox.hidden=value;}
+  const exit=actionKey("나가기","",()=>ctx.pauseMenu());exit.className="story-touch-exit";
+  const skipText={
+    [mainArmy]:["본군 합류를 마치고 월드맵으로 갈까요?","본군 합류가 기록됩니다. 장비를 정비할 수 있습니다."],
+    [orders]:["출전 지시를 마치고 월드맵으로 갈까요?","별동대의 임무가 기록됩니다."],
+    [teahouse]:["이 구간을 마치고 마을로 돌아갈까요?","완료한 구간까지 진행이 저장됩니다."],
+    [commission]:["대화를 마치고 월드맵으로 이동할까요?","세 사람과 수레 행렬은 석교촌으로 출발합니다."],
+    [escort]:["다음 이야기로 이동할까요?","다음 이야기: 맡겨진 깃발"],
+    [meeting]:["다음 이야기로 이동할까요?","다음 이야기: 의용군의 밤"],
+    [night]:["이야기를 건너뛰고 호위 전투로 이동할까요?","다음 전투: 고갯길의 호위"],
+    [afterVictory]:["이야기를 건너뛰고 전투로 이동할까요?","다음 장면: 포위망을 뚫어라!"],
+    [opening]:["이야기를 건너뛰고 전투로 이동할까요?","다음 장면: 큰 깃발을 점령하라"]
+  }[id];
+  controls.append(actionKey("숨김","H",()=>hide(true)),autoButton,actionKey("기록","TAB",openLog),
+    actionKey("건너뛰기","",()=>confirmBox(skipText[0],finish,skipText[1])),exit);
+  const saveButton=saveLauncher(ctx);view.append(saveButton);
+  function hide(value){hidden=value;header.hidden=value;textBox.hidden=value;saveButton.hidden=value;}
   function enter(){
     const row=rows[index];
     stageInfo=scenePainting(id,row,index);
@@ -272,6 +328,7 @@ export function mountStory(ctx,id) {
     elapsed=0;last=performance.now();shown=0;soundPlayed=false;
     [name.textContent,message]=caption(id,row);
     name.hidden=!name.textContent;
+    name.style.setProperty("--speaker-accent",[0,4].includes(row[0])?"#c96557":row[0]===3?"#c4aa6e":row[0]>=6&&row[0]<=8?"#9dc09f":"#b99450");
     words.textContent="";words.setAttribute("aria-label",message);
     locationName=loc(id,row[6]);location.textContent=locationName;
     textBox.classList.toggle("thought",row[0]===4);
@@ -311,7 +368,7 @@ export function mountStory(ctx,id) {
     if(dialog)return null;
     dialog=element("section","story-modal");
     dialog.setAttribute("role","dialog");dialog.setAttribute("aria-modal","true");dialog.setAttribute("aria-label",label);
-    const card=element("section","story-card");dialog.append(card);view.append(dialog);
+    const card=element("section","story-card");if(label==="대화 기록")card.classList.add("log");paperFrame(ctx,card);dialog.append(card);view.append(dialog);
     card.append(element("h2","",label));
     return card;
   }
@@ -320,12 +377,13 @@ export function mountStory(ctx,id) {
     dialog.remove();dialog=null;
     last=performance.now();
   }
-  function confirmBox(label,confirmed){
+  function confirmBox(label,confirmed,detail){
     const card=openPanel(label);
     if(!card)return;
     const actions=element("div","story-dialog-actions");
-    const back=button("취소",closePanel);
-    actions.append(back,button("건너뛰기",()=>{closePanel();confirmed();}));
+    card.append(element("p","story-destination",detail));
+    const back=button("계속 보기",closePanel);
+    actions.append(back,button("이동",()=>{closePanel();confirmed();}));
     card.append(actions);back.focus();
   }
   function openLog(){
@@ -388,40 +446,55 @@ export function mountFlagPrelude(ctx,done) {
   view.setAttribute("aria-label","큰 깃발을 점령하라 · 전투 서막");
   const book=element("div","story-book");
   book.style.setProperty("--cover",urlStyle(ctx.asset(art.PreludeBookCover)));
-  const paper=element("div","story-leaf"), title=element("div","story-book-title","큰 깃발을 점령하라");
+  const paper=element("div","story-leaf"), title=element("div","story-book-title");
+  title.setAttribute("aria-label","큰 깃발을 점령하라");title.setAttribute("role","img");
+  const titleInk=element("i");slice(titleInk,ctx.asset(flagLettering),14,10,989,202,1024,1024);
+  titleInk.style.maskImage=titleInk.style.backgroundImage;titleInk.style.maskSize=titleInk.style.backgroundSize;titleInk.style.maskPosition=titleInk.style.backgroundPosition;titleInk.style.backgroundImage="none";title.append(titleInk);
   const plate=element("div","story-plate");
   const picture=element("img","story-book-art");picture.alt="";picture.draggable=false;
   const jade=element("aside","story-jade");
   jade.append(element("small","","고유 능력 발현"),element("strong","","적응"),painting(ctx,"JadeSeal"));
   const strip=element("div","story-book-caption");
   strip.style.setProperty("--manuscript",urlStyle(ctx.asset(art.ManuscriptPanel)));
-  const who=element("strong",""),text=element("p",""),hint=element("small","","눌러서 계속  ▾");
+  const who=element("strong",""),text=element("p",""),hint=element("small","");
   strip.append(who,text,hint);plate.append(picture,jade);paper.append(title,plate,strip);
-  book.append(paper);view.append(book);ctx.root.append(view);
+  book.append(paper);view.append(book,saveLauncher(ctx));ctx.root.append(view);
   let index=Number(ctx.state.flagPreludeLine)||0;
   index=Math.min(flagPrelude.length-1,Math.max(0,index));
-  let closed=false;
+  let closed=false,folding=false,foldFrame=0;
   const update=()=>{
     const [label,words,page,image]=flagPrelude[index];
     if(picture.dataset.name!==image){
       picture.dataset.name=image;picture.src=ctx.asset(art[image]);
     }
     who.textContent=label;who.hidden=!label;text.textContent=words;
+    who.style.setProperty("--name-width",String(Math.max(144,Math.min(340,label.length*23+48))));
+    who.classList.toggle("system",label==="시스템");hint.textContent=String(page+1).padStart(2,"0");
     title.style.visibility=page===0?"visible":"hidden";
     jade.hidden=!(image==="Page03"&&index>=6);
     ctx.save({flagPreludeLine:index});
   };
-  const cleanup=()=>{closed=true;document.removeEventListener("keydown",key,true);view.remove();};
+  const cleanup=()=>{closed=true;cancelAnimationFrame(foldFrame);document.removeEventListener("keydown",key,true);view.remove();};
   const advance=()=>{
-    if(closed||paused(ctx))return;
+    if(closed||folding||paused(ctx))return;
     if(index===flagPrelude.length-1){
       if(ctx.save({flagPreludeLine:0,flagPreludeFinished:true})===false)return;
-      cleanup();done();return;
+      folding=true;
+      if(matchMedia("(prefers-reduced-motion:reduce)").matches){cleanup();done();return}
+      let fold=0,prev=performance.now();
+      const animate=now=>{const dt=Math.min(40,now-prev);prev=now;
+        if(!paused(ctx))fold+=dt;
+        book.style.setProperty("--fold",String(Math.min(1,fold/340)));
+        book.classList.add("closing");if(fold<355){foldFrame=requestAnimationFrame(animate);return}
+        cleanup();done();
+      };foldFrame=requestAnimationFrame(animate);return;
     }
     index++;update();
   };
   const key=e=>{
-    if(closed||paused(ctx)||!view.isConnected||![" ","Enter"].includes(e.key))return;
+    if(closed||paused(ctx)||!view.isConnected)return;
+    if(e.key==="Escape"){e.preventDefault();e.stopImmediatePropagation();ctx.pauseMenu();return}
+    if(![" ","Enter"].includes(e.key)||e.target?.closest?.("button"))return;
     e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)advance();
   };
   view.addEventListener("click",e=>{e.stopPropagation();advance();});

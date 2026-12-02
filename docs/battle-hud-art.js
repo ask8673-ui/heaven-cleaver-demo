@@ -19,8 +19,8 @@ const source={
   injuredHan:'/Game/ThreeKingdoms/ChapterZero/DialogueOpening/AfterVictory/T_HanAfterBattle',
   injuredVeteran:'/Game/ThreeKingdoms/ChapterZero/DialogueOpening/AfterVictory/T_VeteranInjured'
 };
-const nativeFields={back:[512,16,496,181],banner:[16,16,475,443],line:[16,530,814,82]};
-const marks={order:[16,237,220,250],hp:[77,788,358,216],tp:[528,807,480,178],qi:[320,251,274,206]};
+const nativeFields={plaque:[16,690,709,168],back:[512,16,496,181],banner:[16,16,475,443],line:[16,530,814,82]};
+const marks={objective:[14,10,989,202],ally:[16,549,480,181],foe:[528,554,480,172],battlefield:[320,473,101,63],menu:[500,473,91,63],turn:[710,473,51,63],order:[16,237,220,250],hp:[77,788,358,216],tp:[528,807,480,178],qi:[320,251,274,206]};
 const half=(i)=>[i*.5,0,.5,1];
 const full=[0,0,1,1];
 const frac=(px,w,h)=>[px[0]/w,px[1]/h,px[2]/w,px[3]/h];
@@ -45,14 +45,14 @@ function crop(el,url,uv,mask=false){
   el.style[prefix+'Image']='url("'+url+'")';el.style[prefix+'Size']=(100/w)+'% '+(100/h)+'%';
   el.style[prefix+'Position']=(w===1?0:100*x/(1-w))+'% '+(h===1?0:100*y/(1-h))+'%';
 }
-function plate(ctx,what){const e=elem('i','hud-paint hud-'+what);crop(e,ctx.asset(source.standard),frac(nativeFields[what],1024,1024));return e}
-function script(ctx,key,label){
+export function plate(ctx,what){const e=elem('i','hud-paint hud-'+what);crop(e,ctx.asset(source.standard),frac(nativeFields[what],1024,1024));return e}
+export function script(ctx,key,label){
   const el=elem('i','hud-script');el.setAttribute('aria-label',label);el.setAttribute('role','img');
   const url=ctx.asset(source.lettering);
   if(url)crop(el,url,frac(marks[key],1024,1024),true);else{el.textContent=label;el.classList.add('plain')}
   return el;
 }
-function face(ctx,u,type,injured=false){
+export function face(ctx,u,type,injured=false){
   const box=elem('i','hud-face'),data=profile(ctx,u,type,injured);if(!data)return box;
   const [id,uv]=data,info=ctx.assetInfo?.(source[id]);const img=elem('i','hud-slice');
   const ratio=(info?.width&&info?.height)?info.width*uv[2]/(info.height*uv[3]):1;
@@ -65,14 +65,14 @@ function row(ctx,key,label,val,max){
   fill.style.width=Math.max(0,Math.min(100,100*(val||0)/Math.max(1,max)))+'%';foot.append(fill);line.append(foot);return line;
 }
 let cssLinked=false;
-export function paintBattleHud(ctx,rail,stats,order,active,type){
-  if(!cssLinked){if(!document.querySelector('link[data-battle-hud-ui]')){const link=document.createElement('link');link.rel='stylesheet';link.href=new URL('./battle-hud-art.css?v=1ca7db63e3f270',import.meta.url).href;link.dataset.battleHudUi='';document.head.append(link);}cssLinked=true}
+export function paintBattleHud(ctx,rail,stats,order,active,type,onSelect){
+  if(!cssLinked){if(!document.querySelector('link[data-battle-hud-ui]')){const link=document.createElement('link');link.rel='stylesheet';link.href=new URL('./battle-hud-art.css?v=89902f8008e94c',import.meta.url).href;link.dataset.battleHudUi='';document.head.append(link);}cssLinked=true}
   const key=order.map(o=>o.id+'|'+o.name+'|'+o.art+'|'+o.enemy).join('/');
   if(rail.dataset.hudKey!==key){
     rail.dataset.hudKey=key;rail.classList.add('painted');rail.setAttribute('aria-label','행동 순서');
     const heading=elem('strong','hud-order-heading');heading.append(script(ctx,'order','행동 순서'));const list=[heading];
     for(const [i,u] of order.entries()){
-      const card=elem('div','hud-order-card'+(i===0?' current':'')+(u.enemy?' hostile':''));card.title=u.name;card.setAttribute('aria-label',(i+1)+'번 '+u.name);
+      const card=elem('button','hud-order-card'+(i===0?' current':'')+(u.enemy?' hostile':''));card.type='button';card.onclick=()=>onSelect?.(u);card.title=u.name;card.setAttribute('aria-label',(i+1)+'번 '+u.name);
       card.append(face(ctx,u,type),elem('i','hud-order-number',String(i+1)),elem('i','hud-affiliation'),elem('b','hud-order-name',u.name));list.push(card);
     }rail.replaceChildren(...list);
   }

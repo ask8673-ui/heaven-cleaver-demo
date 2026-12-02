@@ -1,3 +1,4 @@
+import {setupLandscape,needsRotation} from './landscape.js?v=89902f8008e94c';
 const root = document.querySelector('#game');
 const dialog = document.querySelector('#panel');
 const notice = document.querySelector('#notice');
@@ -14,7 +15,9 @@ const sceneNames = {
 const battles = new Set(['Chapter00_FlagBattle','Chapter00_2_Encirclement','Chapter00_3_Escort','Chapter00_7_GuangzongFlank','Chapter00_9_GuangzongAssault']);
 const explore = new Set(['Chapter00_Worldmap','Chapter00_ShiqiaoVillage']);
 const prefix='heaven-cleaver.web.v1.';
-const settings=Object.assign({music:.65,effects:.85},read('settings'));
+const savedSettings=read('settings')||{};
+const settingNumber=(key,min,max,initial)=>Number.isFinite(savedSettings[key])?Math.min(max,Math.max(min,savedSettings[key])):initial;
+const settings={music:settingNumber('music',0,1,1),effects:settingNumber('effects',0,1,1),speed:settingNumber('speed',1,1.5,1),edgeScroll:savedSettings.edgeScroll!==false};
 let state={scene:titleId}, media={}, cleanup, generation=0, toastTimer, pendingMusic, track, trackKey, unlocked=false;
 const playingSounds=new Set();
 const decodedSounds=new Map();
@@ -55,7 +58,7 @@ function stopMusic(){if(track){track.pause();track.removeAttribute('src');track.
 function music(key,gain=.7) {
   if(!key){stopMusic();return}
   pendingMusic={key,gain};
-  if(!unlocked)return;
+  if(!unlocked||document.hidden||needsRotation())return;
   if(track && key===trackKey){track.volume=Math.min(1,Math.max(0,gain*settings.music));return}
   stopMusic();pendingMusic={key,gain};track=audio(key,gain*settings.music,true);trackKey=key;
 }
@@ -70,11 +73,11 @@ function sample(url){
 }
 function stopEffects(){for(const s of playingSounds){if(s.pause)s.pause();else try{s.stop()}catch{}}playingSounds.clear()}
 async function sound(key,gain=.85){
-  if(!unlocked||document.hidden||!settings.effects)return;
+  if(!unlocked||document.hidden||needsRotation()||!settings.effects)return;
   const url=asset(key);if(!url)return;
   if(audioContext?.state==='running'){
     const seq=generation,requested=performance.now(),buf=await sample(url);
-    if(!buf||seq!==generation||document.hidden||performance.now()-requested>500)return;
+    if(!buf||seq!==generation||document.hidden||needsRotation()||performance.now()-requested>500)return;
     const source=audioContext.createBufferSource(),level=audioContext.createGain();
     source.buffer=buf;level.gain.value=Math.min(1,Math.max(0,gain*settings.effects));
     source.connect(level).connect(audioContext.destination);source.onended=()=>{playingSounds.delete(source);source.disconnect();level.disconnect()};
@@ -90,14 +93,15 @@ function unlock(){
 }
 window.addEventListener('pointerdown',unlock,{capture:true});
 window.addEventListener('keydown',unlock,{capture:true});
-document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){track?.pause();stopEffects()}
-  else if(track && unlocked)track.play().catch(()=>{});
+setupLandscape(()=>{
+  if(document.hidden||needsRotation()){track?.pause();stopEffects()}
+  else if(unlocked&&pendingMusic){music(pendingMusic.key,pendingMusic.gain);if(track?.paused)track.play().catch(()=>{})}
 });
 function element(tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e}
 function button(text,callback,primary=false){const b=element('button',text,'ink-action'+(primary?' primary':''));b.type='button';b.addEventListener('click',callback);return b}
 function close(){if(dialog.open)dialog.close()}
 function panel(title,description,actions) {
+  dialog.className='silk-menu';
   const heading=element('h2',title);heading.id='panel-title';
   const box=element('div','','choices');box.append(...actions);
   dialog.replaceChildren(heading,...(description?[element('p',description)]:[]),box);
@@ -105,32 +109,113 @@ function panel(title,description,actions) {
   box.querySelector('button:not([disabled])')?.focus({preventScroll:true});
 }
 dialog.addEventListener('click',event=>{if(event.target===dialog){const box=dialog.getBoundingClientRect();if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)close()}});
-function slots(mode) {
-  const load=mode==='load';
-  const controls=[];
-  for(const key of (load?['auto',1,2,3]:[1,2,3])){
-    const r=read(key);const usable=valid(r);const name=key==='auto'?'자동 저장':'기록 '+key;
-    const label=name+' · '+(usable?sceneNames[r.state.scene]+' · '+new Date(r.time).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'빈자리');
-    const commit=()=>{if(load){close();go(r.state.scene,structuredClone(r.state))}else if(write(key,record())){close();toast('게임을 저장했습니다.')}};
-    const b=button(label,()=>{if((!load && usable)||(load&&state.scene!==titleId)){panel(load?'기록을 불러올까요?':'기록을 덮어쓸까요?',label,[button(load?'불러오기':'저장',commit,true),button('돌아가기',()=>slots(mode))])}else commit()});
-    b.disabled=load&&!usable;if(b.disabled)b.classList.add('muted');controls.push(b);
+function slots(mode,armed='',noticeText=''){
+  const fromTitle=state.scene===titleId;
+  const heading=element('h2',fromTitle?'불러오기':'저장 · 불러오기');
+  heading.id='panel-title';
+  const grid=element('div','','record-rows');
+  const hint=element('p',noticeText||(fromTitle?'이어 할 기록을 선택하세요.':''),'record-notice');
+  hint.setAttribute('role','status');
+  const back=button(fromTitle?'돌아가기':'닫기',close);
+  back.className='field-plaque';
+  const footer=element('footer');footer.append(hint,back);
+  for(const key of ['auto',1,2,3]){
+    const r=read(key),usable=valid(r);
+    const label=key==='auto'?'자동 저장':'수동 저장 '+key;
+    const kind=element('strong',label,'record-kind');
+    const location=element('span',usable?sceneNames[r.state.scene]:'빈 슬롯','record-location');
+    const stamp=element('time',usable?new Date(r.time).toLocaleString('ko-KR',{year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'');
+    const restore=()=>{
+      if(armed!=='load'+key){
+        slots(mode,'load'+key,fromTitle?'같은 슬롯을 한 번 더 선택하면 이어서 시작합니다.':'현재 진행을 대신해 이 기록을 불러옵니다. 불러오기를 한 번 더 누르세요.');return;
+      }
+      const latest=read(key);
+      if(valid(latest))go(latest.state.scene,structuredClone(latest.state));
+      else slots(mode,'','이 기록을 읽을 수 없습니다.');
+    };
+    const row=element(fromTitle?'button':'div','','record-row');
+    if(fromTitle){
+      row.disabled=!usable;row.addEventListener('click',restore);row.dataset.action='load'+key;
+      row.append(kind,location,stamp);
+    }else{
+      const info=element('div','','record-info');info.append(location,stamp);row.append(kind,info);
+      if(key!=='auto'){
+        const s=button(armed==='save'+key?'덮어쓰기 확인':usable?'저장':'저장하기',()=>{
+          if(valid(read(key))&&armed!=='save'+key){slots(mode,'save'+key,'이 슬롯을 덮어쓸까요? 저장을 한 번 더 누르면 진행합니다.');return}
+          if(write(key,record()))slots(mode,'','저장했습니다.');
+        });
+        s.dataset.action='save'+key;s.className='field-plaque';s.setAttribute('aria-label',label+' '+s.textContent);row.append(s);
+      }
+      if(usable){const l=button(armed==='load'+key?'불러오기 확인':'불러오기',restore);l.dataset.action='load'+key;l.className='field-plaque';l.setAttribute('aria-label',label+' '+l.textContent);row.append(l)}
+    }
+    grid.append(row);
   }
-  controls.push(button('돌아가기',()=>state.scene===titleId?close():pauseMenu()));
-  panel(load?'저장 데이터 불러오기':'게임 저장','',controls);
+  dialog.className='records '+(fromTitle?'title-records':'field-records');
+  const intro=element('p','직접 저장하려면 수동 슬롯을 선택하세요.','record-intro');
+  dialog.replaceChildren(heading,...(fromTitle?[]:[intro]),grid,footer);
+  const wasOpen=dialog.open;if(!wasOpen)dialog.showModal();
+  const focusTo=armed?dialog.querySelector('[data-action="'+armed+'"]'):null;
+  (focusTo||(!wasOpen&&grid.querySelector('button:not(:disabled)'))||back).focus({preventScroll:true});
 }
 function preferences(){
-  const rows=[['배경음','music'],['효과음','effects']].map(([name,key])=>{
-    const l=element('label',name),input=element('input');input.type='range';input.min=0;input.max=100;input.value=Math.round(settings[key]*100);
-    input.addEventListener('input',()=>{settings[key]=Number(input.value)/100;write('settings',settings);if(track&&pendingMusic)track.volume=Math.min(1,pendingMusic.gain*settings.music)});
-    l.append(input);return l;
-  });
-  panel('설정','',[...rows,button('돌아가기',pauseMenu)]);
+  const sheet=element('section','','pc-options-sheet'),head=element('header');
+  const name=element('h2','설정');name.id='panel-title';
+  head.append(name,element('small','OPTIONS'));sheet.append(head);
+  const controls=new Map();
+  const refresh=()=>{
+    for(const [key,{input,output,minus,plus}] of controls){
+      const speed=key==='speed',value=settings[key];
+      input.value=String(speed?value:Math.round(value*100));
+      const percent=(Number(input.value)-Number(input.min))/(Number(input.max)-Number(input.min))*100;
+      input.style.setProperty('--fill',percent+'%');
+      output.textContent=speed?value.toFixed(2)+' 배':Math.round(value*100)+' %';
+      input.setAttribute('aria-valuetext',output.textContent);minus.disabled=percent<=0;plus.disabled=percent>=100;
+    }
+  };
+  const set=(key,value)=>{
+    settings[key]=value;write('settings',settings);refresh();
+    if(key==='music'&&track&&pendingMusic)track.volume=Math.min(1,pendingMusic.gain*value);
+    if(key==='effects')sound('/Game/ThreeKingdoms/Audio/Blade',.35);
+  };
+  for(const [label,key] of [['배경 음악','music'],['효과음','effects'],['전투 속도','speed']]){
+    const speed=key==='speed',row=element('div','','pc-option-row'),labelEl=element('label',label);
+    const trackWrap=element('div','','pc-option-track'),output=element('output'),input=element('input');
+    input.type='range';input.id='pc-range-'+key;labelEl.htmlFor=input.id;output.setAttribute('for',input.id);
+    input.min=speed?'1':'0';input.max=speed?'1.5':'100';input.step=speed?'.25':'1';
+    input.oninput=()=>set(key,Number(input.value)/(speed?1:100));
+    const adjust=(sign)=>set(key,Math.max(speed?1:0,Math.min(speed?1.5:1,Math.round((settings[key]+sign*(speed?.25:.1))*100)/100)));
+    const minus=button('−',()=>adjust(-1)),plus=button('＋',()=>adjust(1));
+    minus.setAttribute('aria-label',label+' 줄이기');plus.setAttribute('aria-label',label+' 늘리기');
+    trackWrap.append(output,input);row.append(labelEl,minus,trackWrap,plus);sheet.append(row);
+    controls.set(key,{input,output,minus,plus});
+  }
+  refresh();sheet.append(element('p','초필살기와 대화는 원래 속도로 재생합니다.','pc-option-note'));
+  const extras=element('div','','pc-option-extras'),coarse=matchMedia('(pointer:coarse)').matches;
+  if(!coarse){
+    const edgeLabel=()=> '가장자리 카메라 이동　'+(settings.edgeScroll?'켜짐':'꺼짐');
+    const edge=button(edgeLabel(),()=>{settings.edgeScroll=!settings.edgeScroll;write('settings',settings);edge.textContent=edgeLabel();edge.setAttribute('aria-pressed',String(settings.edgeScroll))});
+    edge.setAttribute('aria-pressed',String(settings.edgeScroll));extras.append(edge);
+  }
+  if(document.fullscreenEnabled){
+    const screen=button(document.fullscreenElement?'전체 화면 해제':'전체 화면',async()=>{
+      try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();
+        screen.textContent=document.fullscreenElement?'전체 화면 해제':'전체 화면';
+      }catch{toast('이 브라우저에서는 전체 화면을 사용할 수 없습니다.')}
+    });extras.append(screen);
+  }
+  if(extras.childElementCount)sheet.append(extras);
+  const reset=button('음량 · 속도 초기화',()=>{Object.assign(settings,{music:1,effects:1,speed:1});write('settings',settings);refresh();if(track&&pendingMusic)track.volume=Math.min(1,pendingMusic.gain)});
+  const bottom=element('div','','pc-option-buttons');
+  const leave=button('타이틀로',()=>panel('타이틀로 돌아갈까요?',sceneNames[state.scene],[button('계속하기',close,true),button('타이틀로',()=>go(titleId))]));
+  bottom.append(reset,leave);sheet.append(element('p','음량과 전투 속도는 자동 저장됩니다.','pc-option-note'),bottom);
+  const back=button('돌아가기  /  ESC',close,true);back.classList.add('pc-option-back');sheet.append(back);
+  dialog.className='pc-options';dialog.replaceChildren(sheet);if(!dialog.open)dialog.showModal();
+  back.focus({preventScroll:true});
 }
 function pauseMenu(){
-  const actions=[button('계속하기',close,true),button('게임 저장',()=>slots('save')),button('불러오기',()=>slots('load')),button('설정',preferences)];
-  if(document.fullscreenEnabled)actions.push(button(document.fullscreenElement?'전체 화면 해제':'전체 화면',async()=>{try {if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{toast('이 브라우저에서는 전체 화면을 사용할 수 없습니다.')}close()}));
-  actions.push(button('타이틀로',()=>{close();go(titleId)}));
-  panel('전령함',sceneNames[state.scene]||'',actions);
+  const actions=[button('계속하기',close,true),button('저장 · 불러오기',()=>slots('save')),button('설정',preferences),
+    button('타이틀로',()=>panel('타이틀로 돌아갈까요?',sceneNames[state.scene],[button('계속하기',close,true),button('타이틀로',()=>go(titleId))]))];
+  panel('메뉴',sceneNames[state.scene],actions);dialog.classList.add('pc-utility');
 }
 const titleArt='/Game/ThreeKingdoms/Title/T_HeavenCleaver';
 const titleMusic='/Game/ThreeKingdoms/Title/S_TitleOverture';
@@ -141,8 +226,8 @@ function title(){
   const img=element('img','','keyart');img.src=asset(titleArt);img.alt='삼국지 · 하늘을 베는 자';img.fetchPriority='high';
   const buttons=element('nav','','title-actions');buttons.setAttribute('aria-label','타이틀 메뉴');
   const start=()=>{close();go(firstId,{scene:firstId})};
-  buttons.append(button('게임 시작',()=>valid(read('auto'))?panel('새 여정을 시작할까요?','자동 저장이 첫 장면으로 바뀝니다. 직접 저장한 기록은 불러올 수 있습니다.',[button('시작',start,true),button('돌아가기',close)]):start(),true),button('저장 데이터 불러오기',()=>slots('load')));
-  stage.append(img,buttons,element('small','체험판 · 광종 작전','title-edition'));root.replaceChildren(stage);
+  buttons.append(button('게임 시작',start,true),button('저장 데이터 불러오기',()=>slots('load')));
+  const frame=element('div','','title-frame');frame.append(buttons,element('small','체험판 · 광종 작전','title-edition'),element('small','클릭 / Enter 선택　 방향키 이동　 Esc 돌아가기','title-keys'));stage.append(img,frame);root.replaceChildren(stage);
   music(titleMusic,.55);
   const fx=setTimeout(()=>sound(titleFx,.45),550);
   const key=e=>{if(dialog.open)return;const all=[...buttons.children];if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();all[document.activeElement===all[0]?1:0].focus()}else if(e.key==='Enter' && !buttons.contains(document.activeElement)){e.preventDefault();all[0].click()}};
@@ -163,10 +248,10 @@ async function go(id,replacement=null) {
     }
   }
   write('auto',record());
-  const ctx={root,asset,tex:asset,assetInfo,sound,music,go,openBattle:go,save,state,settings,pauseMenu,paused:()=>dialog.open||document.hidden,
+  const ctx={root,asset,tex:asset,assetInfo,sound,music,go,openBattle:go,save,state,settings,pauseMenu,saveMenu:()=>slots('save'),settingsMenu:preferences,paused:()=>dialog.open||document.hidden||needsRotation(),
     manifest:media,setCleanup(fn){if(seq===generation)cleanup=fn},notify:toast};
   try{
-    const module=battles.has(id)?await import('./battle.js?v=1ca7db63e3f270'):explore.has(id)?await import('./explore.js?v=1ca7db63e3f270'):await import('./story.js?v=1ca7db63e3f270');
+    const module=battles.has(id)?await import('./battle.js?v=89902f8008e94c'):explore.has(id)?await import('./explore.js?v=89902f8008e94c'):await import('./story.js?v=89902f8008e94c');
     if(seq!==generation)return false;
     root.replaceChildren();
     await (module.mountBattle||module.mountExplore||module.mountStory)(ctx,id);
@@ -182,10 +267,12 @@ async function go(id,replacement=null) {
 }
 async function boot(){
   try{
-    const response=await fetch('./media.json?v=1ca7db63e3f270');if(!response.ok)throw Error('media '+response.status);
+    const response=await fetch('./media.json?v=89902f8008e94c');if(!response.ok)throw Error('media '+response.status);
     media=await response.json();
     for(const key of Object.keys(media)){const name=key.split('/').at(-1);assetAliases.set(name,assetAliases.has(name)?null:key)}
-    document.documentElement.style.setProperty('--silk','url("'+asset(silk)+'")');await go(titleId);
+    document.documentElement.style.setProperty('--silk','url("'+asset(silk)+'")');
+    document.documentElement.style.setProperty('--field-art','url("'+asset('/Game/ThreeKingdoms/ChapterZero/UI/BattleFieldStandard/T_FieldStandard')+'")');
+    await go(titleId);
   }catch(error){console.error(error);const box=element('div','','load-error');box.append(element('p','게임 데이터를 불러오지 못했습니다.'),button('다시 연결',boot));root.replaceChildren(box)}
 }
 boot();

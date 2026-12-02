@@ -93,6 +93,8 @@ export async function stampBattleCritical(root,ctx,x,y,direction=0){
   canvas.style.cssText='position:absolute;z-index:20;pointer-events:none;filter:drop-shadow(2px 2px 0 #852f22);width:'+size+'px;left:'+left+'px;top:'+Math.max(0,y-size*.76)+'px';
   root.append(canvas);
   const anim=canvas.animate([{opacity:0,transform:'scale(1.26)'},{opacity:1,transform:'scale(1)',offset:.16},{opacity:1,offset:.72},{opacity:0,transform:'translateY(-5px)'}],{duration:780,delay:65,fill:'both'});
-  anim.finished.then(()=>canvas.remove(),()=>canvas.remove());
+  anim.pause();let age=0,previous=performance.now();
+  function tick(now){if(!root.isConnected||age>=845){anim.cancel();canvas.remove();return;}
+    if(!ctx.paused())age+=Math.max(0,Math.min(80,now-previous));previous=now;anim.currentTime=age;requestAnimationFrame(tick);}
+  requestAnimationFrame(tick);
 }
-

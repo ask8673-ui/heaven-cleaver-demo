@@ -1,4 +1,7 @@
-.bt .bt-hud>.bt-rail.painted,.bt .bt-hud>.bt-unit.painted{pointer-events:none;user-select:none}
+.bt .bt-hud>.bt-rail.painted{pointer-events:none;user-select:none}.bt .bt-hud>.bt-unit.painted{pointer-events:auto;cursor:pointer;user-select:none}
+.bt .bt-rail .hud-order-card{pointer-events:auto;border:0;padding:0;min-height:0;background:transparent;text-align:left;cursor:pointer}
+.bt .bt-rail .hud-order-card:hover,.bt .bt-rail .hud-order-card:focus-visible{filter:brightness(1.24)}
+@media(min-height:481px) and (min-width:700px){.bt .bt-hud .bt-rail.painted{--turn-size:min(8.4vh,5.7vw);top:12%;left:max(1.1%,env(safe-area-inset-left));gap:.23vh}.bt .bt-hud .bt-unit.painted{width:min(28vw,49vh);height:22vh;bottom:1%;left:.5%}}
 .bt-hud .bt-rail.painted{--turn-size:clamp(43px,7.7vh,68px);top:max(14%,54px);left:max(5px,env(safe-area-inset-left));display:flex;align-items:flex-start;gap:clamp(2px,.4vh,5px);max-width:none;width:calc(var(--turn-size) * 1.2);font-family:HeavenInk,HeavenBody,sans-serif}
 .bt-rail.painted .hud-order-heading{position:relative;display:grid;place-content:center;width:78%;height:calc(var(--turn-size)*.68);margin:0 0 1px 2%;background:#111b18;clip-path:polygon(4% 8%,100% 0,94% 81%,71% 84%,15% 100%);transform:rotate(-2deg)}
 .hud-script{display:block;mask-repeat:no-repeat;background-color:#fcf5e1}

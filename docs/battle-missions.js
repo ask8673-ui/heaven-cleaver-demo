@@ -1,4 +1,4 @@
-import {at,blocked,canHit,dist,directions,paths,key,techniques,affordable,targets} from './battle-rules.js?v=1ca7db63e3f270';
+import {at,blocked,canHit,dist,directions,paths,key,techniques,affordable,targets} from './battle-rules.js?v=89902f8008e94c';
 
 // A player who enables auto may use the same movement, attacks and learned arts as a manual turn.
 export function playerDecision(b,u){
@@ -140,4 +140,3 @@ export function aiDecision(b,u){
  }
  return {path:best,target};
 }
-

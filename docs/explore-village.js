@@ -1,5 +1,6 @@
-import { EXPLORE as D } from './explore-data.js?v=1ca7db63e3f270';
-import { createRiverSurface,RIVER_BOUNDS } from './explore-river.js?v=1ca7db63e3f270';
+import { EXPLORE as D } from './explore-data.js?v=89902f8008e94c';
+import { createRiverSurface,RIVER_BOUNDS } from './explore-river.js?v=89902f8008e94c';
+import { title,venueSign,textNode,paintButton } from './explore-hud.js?v=89902f8008e94c';
 
 const WORLD='Chapter00_Worldmap', TEA='Chapter00_5_Teahouse', ORDERS='Chapter00_6_GuangzongOrders';
 const START=[0,2475], HALL_ENTRY=[816,632], CHESTS=[[-1690,-330],[1680,-330],[-300,-1020],[-1660,625]];
@@ -117,10 +118,14 @@ export function mountVillage(s){
     canMove(x,y){return isWalkable(area,layout,x,y);}
   };
   s.checkpoint=helpers.checkpoint;
-  s.zoomBar.hidden=true;s.guide.hidden=false;
+  s.stopWalk=()=>{path=[];pending=null;moving=false;};
+  s.zoomBar.hidden=true;s.guide.hidden=true;
   const accessButton=s.button(s.actions,'다가가기',()=>{if(hudNear)routeContact(hudNear);});
-  const leaveButton=s.button(s.actions,'월드맵',()=>routeContact(layout.people.find(c=>c.kind===(area===0?'exit':'outside'))));
-  const labelOf=c=>c?.kind==='story'&&c.art==='npc9'?'운송 상인':c?.name||'';
+  accessButton.className='xp-near';accessButton.hidden=true;
+  const leaveButton=s.toolbar(area===0?'월드맵':'마을로',()=>{if(!s.paused){if(area===0)routeContact(layout.people.find(c=>c.kind==='exit'));else changeArea(0);}},126);
+  const ambient=document.createElement('aside');ambient.className='xp-ambient xp-stroke xp-silk';ambient.hidden=true;s.root.append(ambient);
+  let hovered=null;
+  const labelOf=c=>c?.kind==='outside'?'마을로':c?.name==='???'?'낯선 여인':c?.name||'';
   function nextObjective(){
     const stage=s.state.teahouseStage||0,locallyDone=stage>=3;
     if(s.state.guangzongAssaultCleared)return [null,'광종 작전 완료'];
@@ -130,16 +135,16 @@ export function mountVillage(s){
     return [layout.people.find(c=>c.art===(merchant?'npc9':'npc8')),merchant?'운송 의뢰를 확인하기':'표시된 인물에게 말 걸기'];
   }
   function refresh(){
-    s.heading.textContent=['석교촌','석교촌 · 객잔','석교촌 · 기루'][area];
+    title(s,'석교촌',['','객잔','기루'][area]);
     const [goal,text]=nextObjective();actionTarget=goal;
-    s.guide.textContent=(goal?'◆  ':'')+text;s.guide.onclick=()=>{if(actionTarget)routeContact(actionTarget);};
-    s.brief('현재 위치',area===0?'석교촌':area===1?'객잔':'기루',area===0?'길을 누르면 이동합니다. 사람을 누르면 말을 겁니다.':'사람을 눌러 이야기를 들어보세요.');
-    leaveButton.textContent=area===0?'월드맵':'마을로';hudNear=null;accessButton.hidden=true;leaveButton.hidden=false;
+    s.brief(goal?'다음 이야기':'완료',goal?labelOf(goal):text,goal?text:'',goal?()=>routeContact(goal):null);
+    const current=area===0?'월드맵':'마을로';
+    paintButton(leaveButton,current,'plaque',126);
+    hudNear=null;accessButton.hidden=true;hovered=null;
     s.tags.replaceChildren();
-    const labelContacts=area===0?layout.people.filter(c=>['inn','hall','exit'].includes(c.kind)):layout.people.filter(c=>c.kind==='outside'||c===goal);
+    const labelContacts=layout.people.filter(c=>['inn','hall','exit','outside','story'].includes(c.kind));
     interactions=labelContacts.map(c=>{
-      const label=(c===goal?'◆ ':'')+labelOf(c);
-      const b=s.button(s.tags,label,()=>routeContact(c));b.setAttribute('aria-current',String(c===goal));return {c,b};
+      const b=s.button(s.tags,labelOf(c),()=>routeContact(c));venueSign(b,c,c===goal);return {c,b};
     });
   }
   function changeArea(next){
@@ -339,7 +344,6 @@ export function mountVillage(s){
       s.sprite(obj.name,sx,foot,h,obj.player&&mirrored);
       if(obj.c){
         picks.push({c:obj.c,x:sx,y:foot,w:Math.max(28,h*sp.aspect),h:Math.max(25,h)});
-        if(obj.c===actionTarget){g.fillStyle='#f9df91';g.font='bold '+clamp(h*.34,14,24)+'px serif';g.textAlign='center';g.fillText('◆',sx,foot-h-2);g.textAlign='start';}
       }
     }
     if(cameraBlend>.05&&!area&&bridgeHeading<0){
@@ -351,9 +355,36 @@ export function mountVillage(s){
       for(let i=0;i<15;i++){const t=s.time*(.11+i%4*.02)+i*2.39;g.fillStyle='rgba(255,230,164,'+(.20*(.5+.5*Math.sin(t))*cameraBlend)+')';g.beginPath();g.arc(((i*.173+t*.015)%1)*s.width,(.25+((i*.19-t*.016)%1+1)%1*.72)*s.height,1.3*(s.height/600),0,Math.PI*2);g.fill();}
     }
     if(s.state.seolaJoined&&!area){g.fillStyle='rgba(137,58,26,.10)';g.fillRect(0,0,s.width,s.height);}
+    if(path.length){
+      const [x,y,z]=project(p,...path.at(-1));if(z&&y>50&&y<s.height-16){const u=s.unit;g.strokeStyle='#d9b77b';g.lineWidth=Math.max(1,1.5*u);g.beginPath();g.moveTo(x-8*u,y);g.lineTo(x,y-5*u);g.lineTo(x+8*u,y);g.lineTo(x,y+5*u);g.closePath();g.stroke();}
+    }
+    let targetVisible=false;
     for(const {c,b} of interactions){
-      const [x,y,z]=project(p,c.x,c.y);b.hidden=z<=0||x< -12||x>s.width+12||y<2||y>s.height-16;
-      if(!b.hidden){b.style.left=clamp(x,44,s.width-45)+'px';b.style.top=Math.min(y+(area===2?-4:1),s.height-(b.offsetHeight||36)-10)+'px';}
+      const [x,foot,z]=project(p,c.x,c.y),u=s.unit,exit=c.kind==='outside'||c.kind==='exit',door=c.kind==='hall'||c.kind==='inn';
+      const hh=43*u,toolbar=(s.touch?80:78)*u;
+      let y=foot-hh-12*u-(exit?0:(area===2?122:180)*p.kx*z);
+      if(door&&y<toolbar&&foot>toolbar)y=Math.max(toolbar,foot-hh);
+      b.hidden=z<=0||x<16*u||x>s.width-16*u||y<toolbar||y+hh>s.height-6*u||c.kind==='exit'&&cameraBlend>.1||c.kind==='story'&&c!==actionTarget&&c!==hovered;
+      if(!b.hidden){const margin=b.offsetWidth/2+8*u;b.style.left=clamp(x,margin,s.width-margin)+'px';b.style.top=y+'px';if(c===actionTarget)targetVisible=true;}
+    }
+    if(s.compass&&actionTarget){
+      const [x,y,z]=project(p,actionTarget.x,actionTarget.y);const angle=targetVisible?0:z?Math.atan2(y-s.height*.5,x-s.width*.5):Math.PI*.5;
+      s.compass.style.transform='rotate('+angle+'rad)';
+    }
+    const passers=layout.people.filter(c=>c.kind==='person'&&c.lines.length),person=passers[Math.floor(s.time/8)%passers.length];
+    const show=person&&s.time%8<3.8&&!s.paused&&dist(hero,pos(person))<(area===2?295:950);
+    if(show){
+      const [sx,foot,z]=project(p,person.x,person.y),sy=foot-155*p.kx*z;
+      ambient.hidden=z<=0||sx<0||sx>s.width||sy<65*s.unit||sy>s.height;
+      if(!ambient.hidden){
+        if(ambient.dataset.speaker!==person.name){ambient.dataset.speaker=person.name;ambient.replaceChildren(textNode('xp-speaker xp-stroke',person.name,'strong'),textNode('xp-speech-body',person.lines[0],'p'),textNode('xp-tail',''));}
+        const half=ambient.offsetWidth*.5+8,hh=ambient.offsetHeight;
+        ambient.style.left=clamp(sx,half,s.width-half)+'px';ambient.style.top=clamp(sy-13*s.unit,hh+67*s.unit,s.height-133*s.unit)+'px';
+      }
+    }else ambient.hidden=true;
+    if(hudNear){
+      const b=picks.find(v=>v.c===hudNear);
+      if(b){accessButton.style.left=b.x+'px';accessButton.style.top=(b.y+2)+'px';accessButton.style.width=Math.max(36,b.w)+'px';accessButton.style.height=Math.max(38,b.h)+'px';}
     }
   }
   function tap(x,y){
@@ -365,6 +396,11 @@ export function mountVillage(s){
     const point=inverse(basis(),x,y);if(point)route(point);
   }
   let down=null;
+  s.canvas.addEventListener('pointermove',e=>{
+    if(e.pointerType==='touch')return;
+    const a=s.canvas.getBoundingClientRect(),x=e.clientX-a.left,y=e.clientY-a.top;
+    hovered=picks.findLast?.(v=>Math.abs(x-v.x)<=v.w*.53&&y>=v.y-v.h&&y<=v.y+8)?.c;
+  },opts);
   s.canvas.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY,e.pointerId];s.canvas.setPointerCapture(e.pointerId);},{signal:s.signal});
   s.canvas.addEventListener('pointerup',e=>{if(down&&down[2]===e.pointerId&&dist(down,[e.clientX,e.clientY])<20){const a=s.canvas.getBoundingClientRect();tap(e.clientX-a.left,e.clientY-a.top);}down=null;},opts);
   s.canvas.addEventListener('pointercancel',()=>down=null,opts);
@@ -393,7 +429,6 @@ export function mountVillage(s){
     const p=basis();drawTerrain(p);drawThings(p);
     let closest=null,best=area===2?108:180;
     for(const c of layout.people){const distance=dist(hero,pos(c));if(distance<best){closest=c;best=distance;}}
-    if(closest!==hudNear){hudNear=closest;accessButton.hidden=!closest;leaveButton.hidden=closest?.kind==='outside'||closest?.kind==='exit';if(closest)accessButton.textContent=['inn','hall'].includes(closest.kind)?closest.name+' 들어가기':closest.kind==='outside'?'마을로 나가기':closest.kind==='exit'?'월드맵으로 나가기':closest.kind==='chest'?'상자 열기':closest.name+' · 대화';}
-  },interact(){if(hudNear)interact(hudNear);else if(actionTarget)routeContact(actionTarget);},dispose(){ended=true;path=[];pending=null;}};
+    if(closest!==hudNear){hudNear=closest;accessButton.hidden=!closest?.art;if(closest?.art)accessButton.textContent=closest.kind==='chest'?'상자 열기':closest.name+' · 대화';}
+  },interact(){if(hudNear)interact(hudNear);else if(actionTarget)routeContact(actionTarget);},escape:s.stopWalk,dispose(){ended=true;path=[];pending=null;}};
 }
-

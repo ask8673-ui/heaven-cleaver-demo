@@ -1,0 +1,12 @@
+{
+  "name": "삼국지 · 하늘을 베는 자",
+  "short_name": "하늘을 베는 자",
+  "lang": "ko",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "orientation": "landscape",
+  "display": "fullscreen",
+  "background_color": "#101816",
+  "theme_color": "#101816"
+}
