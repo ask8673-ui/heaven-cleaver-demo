@@ -1,5 +1,5 @@
-import { EXPLORE as D } from './explore-data.js';
-import { createRiverSurface,RIVER_BOUNDS } from './explore-river.js';
+import { EXPLORE as D } from './explore-data.js?v=58d2d5f5a1eee4';
+import { createRiverSurface,RIVER_BOUNDS } from './explore-river.js?v=58d2d5f5a1eee4';
 
 const WORLD='Chapter00_Worldmap', TEA='Chapter00_5_Teahouse', ORDERS='Chapter00_6_GuangzongOrders';
 const START=[0,2475], HALL_ENTRY=[816,632], CHESTS=[[-1690,-330],[1680,-330],[-300,-1020],[-1660,625]];

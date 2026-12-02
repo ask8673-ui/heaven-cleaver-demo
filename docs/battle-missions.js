@@ -1,4 +1,26 @@
-import {at,blocked,canHit,dist,directions,paths,key} from './battle-rules.js';
+import {at,blocked,canHit,dist,directions,paths,key,techniques,affordable,targets} from './battle-rules.js?v=58d2d5f5a1eee4';
+
+// A player who enables auto may use the same movement, attacks and learned arts as a manual turn.
+export function playerDecision(b,u){
+ const foes=b.units.filter(v=>v.hp>0&&v.enemy);
+ const skills=[null,...techniques(u).filter(s=>s.power>0)];
+ let best=null;
+ for(const path of [[],...paths(b,u).values()]){
+  const dest=path.at(-1),from=dest?{x:dest[0],y:dest[1]}:u,cost=path.length*10;
+  for(const skill of skills){
+   if(skill?!affordable({...u,tp:u.tp-cost},skill):u.tp-cost<40||u.attacked)continue;
+   for(const foe of foes){
+    if(!canHit(b,u,foe,skill,from))continue;
+    const hit=targets(b,{...u,...from},foe,skill),damage=(u.attack+(skill?.power||0))*.85;
+    const effect=hit.reduce((sum,t)=>sum+Math.min(t.hp,damage)+(t.hp<=damage?45:0),0);
+    const threats=foes.filter(v=>!v.structure&&v!==foe&&dist(from,v)<=v.range+2).length;
+    const score=effect+(u.art===11&&skill?.id==='Pin'?8:0)-cost*.18-threats*4+(foe.structure?15:0);
+    if(!best||score>best.score)best={score,path,target:foe,skill};
+   }
+  }
+ }
+ return best||aiDecision(b,u);
+}
 
 export function stormIsDue(b){return b.type==='siege'&&b.active===18&&b.round>=b.thunder&&b.units.some(v=>v.art===20&&v.hp>0);}
 export function applyStorm(b){
@@ -8,6 +30,35 @@ export function applyStorm(b){
   const damage=Math.min(v.hp,Math.max(1,Math.round(v.maxHP*(pillars===1?.12:.23))));v.hp-=damage;return [v,damage];
  });
 }
+export function signatureLane(b,u,visible){
+ const foes=b.units.filter(v=>v.hp>0&&v.enemy);
+ if(u.id===43){
+  const hits=foes.filter(v=>visible?visible(v):Math.abs(v.x-u.x)<=7&&Math.abs(v.y-u.y)<=5);
+  return {hits,face:0,end:null};
+ }
+ const length=u.id===44?8:7,width=u.id===44?0:1;
+ let best={hits:[],face:u.face,end:null};
+ for(let face=0;face<4;face++){
+  const [dx,dy]=directions[face],hits=[];let end=null;
+  for(let step=1;step<=length;step++){
+   const x=u.x+dx*step,y=u.y+dy*step,occ=at(b,x,y);if(blocked(b,x,y)||u.id===44&&occ&&!occ.enemy)break;
+   if(u.id===44&&!occ)end={x,y};
+   hits.push(...foes.filter(v=>v.id!==3&&v.x>=21&&(v.x-u.x)*dx+(v.y-u.y)*dy===step&&Math.abs((v.x-u.x)*dy-(v.y-u.y)*dx)<=width));
+  }
+  if(hits.length>best.hits.length)best={hits,face,end};
+ }
+ return best;
+}
+export function applySignature(b,u,lane){
+ const cap=u.id===42?430:u.id===43?650:390;u.signature=true;u.face=lane.face;
+ u.qi=0;u.tp=0;u.hp=Math.max(1,u.hp-Math.ceil(u.maxHP*.20));
+ if(lane.end){u.x=lane.end.x;u.y=lane.end.y;}
+ return lane.hits.map(v=>{
+  const d=Math.min(Math.max(0,v.hp-(v.id===2||v.id===3?1:0)),v.commander?Math.min(cap,Math.trunc(v.maxHP*.62)):cap);
+  v.hp-=d;return [v,d];
+ });
+}
+
 function openNear(b,x,y,reserved=new Set()){
  const seen=new Set(),q=[[x,y]];for(let i=0;i<q.length&&i<800;i++){
   const p=q[i],k=key(...p);if(seen.has(k))continue;seen.add(k);
@@ -64,7 +115,7 @@ export function aiDecision(b,u){
  const enemy=b.units.filter(v=>v.hp>0&&v.enemy!==u.enemy);
  if(!enemy.length)return {};
  if(b.type==='siege'&&u.id===18)return {target:enemy.find(v=>canHit(b,u,v))};
- if(b.type==='enc'&&u.id>=42&&!u.signature)return {signature:true};
+ if(b.type==='enc'&&u.id>=42&&!u.signature&&signatureLane(b,u).hits.length)return {signature:true};
  if(b.type==='enc'&&u.enemy&&!b.events.arrival&&Math.min(...enemy.map(v=>dist(u,v)))>8+Math.min(...b.heroesTurns)*3)return {};
  const immediate=enemy.filter(t=>canHit(b,u,t)).sort((a,c)=>a.hp/a.maxHP-c.hp/c.maxHP);
  if(immediate.length&&!u.attacked&&u.tp>=40)return {target:immediate[0]};

@@ -1,5 +1,5 @@
-import { EXPLORE } from './explore-data.js';
-import { mountVillage } from './explore-village.js';
+import { EXPLORE } from './explore-data.js?v=58d2d5f5a1eee4';
+import { mountVillage } from './explore-village.js?v=58d2d5f5a1eee4';
 
 const WORLD = 'Chapter00_Worldmap';
 const VILLAGE = 'Chapter00_ShiqiaoVillage';
@@ -21,7 +21,7 @@ export function btn(parent,label,call,cls=''){
 }
 function stylesheet(){
   if(!document.querySelector('link[data-hc-explore]')){
-    const link=document.createElement('link');link.rel='stylesheet';link.href=new URL('./explore.css',import.meta.url);link.dataset.hcExplore='';document.head.append(link);
+    const link=document.createElement('link');link.rel='stylesheet';link.href=new URL('./explore.css?v=58d2d5f5a1eee4',import.meta.url);link.dataset.hcExplore='';document.head.append(link);
   }
 }
 export function mountExplore(ctx,sceneId) {
@@ -132,7 +132,7 @@ async function openParty(s){
   s.paused=true;s.keys.clear();
   const restore=()=>{Object.assign(s.state,s.ctx.state);s.paused=false;};
   try {
-    const {openPartyMenu}=await import('./party.js');
+    const {openPartyMenu}=await import('./party.js?v=58d2d5f5a1eee4');
     if(s.signal.aborted)return;
     if(!s.state.mapStatusSeen)await s.commit({mapStatusSeen:true});
     openPartyMenu(s.ctx,{members:['한진우','유복','장령',...(s.state.seolaJoined?['설아']:[])],editable:true,onClose:restore});

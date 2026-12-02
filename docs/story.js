@@ -1,4 +1,4 @@
-import {art, originalSizes, sounds, storyRows, flagPrelude} from "./story-data.js";
+import {art, originalSizes, sounds, storyRows, flagPrelude} from "./story-data.js?v=58d2d5f5a1eee4";
 
 const opening = "Chapter00_IllustratedOpening";
 const afterVictory = "Chapter00_AfterVictory";
@@ -38,7 +38,7 @@ function storyCSS() {
   if (!document.querySelector("link[data-story-ui]")) {
     const sheet = element("link");
     sheet.rel = "stylesheet";
-    sheet.href = new URL("./story.css",import.meta.url).href;
+    sheet.href = new URL("./story.css?v=58d2d5f5a1eee4",import.meta.url).href;
     sheet.dataset.storyUi = "";
     document.head.append(sheet);
   }

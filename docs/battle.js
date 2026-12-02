@@ -1,13 +1,13 @@
-import {scenarios,createBattle,paths,canHit,targets,techniques,affordable,pay,restHP,resolveHit,complete,nextTurn,dist,directions,key,at,blocked,facing} from './battle-rules.js';
-import {cartStep,missionAfter,aiDecision,applyStorm,stormIsDue} from './battle-missions.js';
-import {BASE,createField} from './battle-field.js';
-import {battleDialogue} from './story-data.js';
-import {mountFlagPrelude} from './story.js';
-import {openPartyMenu,applyPartyStats,awardPartyTraining,partyRewardPatch} from './party.js';
-import {showBattleCutin,stampBattleCritical} from './battle-cutin.js';
-import {paintBattleHud} from './battle-hud-art.js';
+import {scenarios,createBattle,paths,canHit,targets,techniques,affordable,pay,restHP,resolveHit,complete,nextTurn,dist,directions,key,at,blocked,facing} from './battle-rules.js?v=58d2d5f5a1eee4';
+import {cartStep,missionAfter,aiDecision,playerDecision,applyStorm,stormIsDue,signatureLane,applySignature} from './battle-missions.js?v=58d2d5f5a1eee4';
+import {BASE,createField} from './battle-field.js?v=58d2d5f5a1eee4';
+import {battleDialogue} from './story-data.js?v=58d2d5f5a1eee4';
+import {mountFlagPrelude} from './story.js?v=58d2d5f5a1eee4';
+import {openPartyMenu,applyPartyStats,awardPartyTraining,partyRewardPatch} from './party.js?v=58d2d5f5a1eee4';
+import {showBattleCutin,stampBattleCritical} from './battle-cutin.js?v=58d2d5f5a1eee4';
+import {paintBattleHud} from './battle-hud-art.js?v=58d2d5f5a1eee4';
 
-const css=new URL('./battle.css',import.meta.url).href;
+const css=new URL('./battle.css?v=58d2d5f5a1eee4',import.meta.url).href;
 const commandArt=BASE+'CommandRing/T_CommandIconsPixel';
 const skillGlyph={Skill:'連',Volley:'連',Suppress:'制',Counter:'反',Flying:'飛',Soul:'魂',Killing:'殺',Whirl:'破',Pin:'鎖',Rain:'落',Fire:'火',Wind:'風',Strategy:'地',Heal:'生',GrandFire:'天',Thunder:'雷',Renewal:'回',GreaterHeal:'養'};
 const intro={enc:'encIntro',flank:'flankOpening',siege:'siegeOpening'};
@@ -139,6 +139,7 @@ export function mountBattle(ctx,scene){
    status();if(!await wait(n<hits-1?135:115))return;
   }
   if(!a.enemy)awardPartyTraining(b,a,s?.id||null);
+  if(a.fierce)a.fierce=false;
   if(!free&&target.hp>0&&a.hp>0&&target.counter&&dist(a,target)===1){target.counter=false;await strike(target,a,null,true);}
  }
  async function perform(target,s){if(locked||!active())return;locked=true;clearRing();vis.targets=[];vis.moves=new Map();status();await strike(u(),target,s);
@@ -163,7 +164,7 @@ export function mountBattle(ctx,scene){
     b.events['siege'+i]=true;const attacker=b.units[i===6?18:4];const targets=b.units.filter(v=>!v.enemy);
     if(i===6)for(const t of targets)t.hp=Math.max(1,Math.round(t.hp*.52));
     else for(const t of targets)t.hp=t.maxHP;
-    sound(i===6?'Magic':'Heal');showBattleCutin(view,ctx,attacker,{id:i===6?'Thunder':'Renewal',name:i===6?'황천뢰':'회생결'});snap();
+    ctx.sound(BASE+(i===6?'CombatVFX/HuangThunderV1/S_Strike':'CombatVFX/LiuHealingV1/S_Release'),.72);showBattleCutin(view,ctx,attacker,{id:i===6?'Thunder':'Renewal',name:i===6?'황천뢰':'회생결'});snap();
    }
   }
   function step(all=false){if(ctx.paused?.())return;if(!all&&++i<rows.length){draw();return;}
@@ -172,14 +173,16 @@ export function mountBattle(ctx,scene){
   panel.onclick=()=>step();dialogNext=()=>step();modalKey=()=>resume();draw();await done;
  }
  async function signature(a){
-  a.signature=true;await showBattleCutin(view,ctx,a,{id:'Ultimate',name:['쌍룡','청룡','흑호'][a.id-42]||'절기'});if(!active())return;
-  sound('Magic');const victims=b.units.filter(v=>v.hp>0&&v.enemy&&v.id!==3&&dist(a,v)<=5);
-  for(const v of victims){const d=Math.min(v.hp,Math.round(a.attack*2.4));v.hp-=d;ripple(v,a,d);}
+  field.center(a,true);const lane=signatureLane(b,a,v=>{const [x,y]=field.screen(v.x,v.y);return x>=0&&x<=view.clientWidth&&y>=0&&y<=view.clientHeight;});
+  if(!lane.hits.length)return;
+  await showBattleCutin(view,ctx,a,{id:'Ultimate',name:['쌍룡','청룡일섬','흑호'][a.id-42]});if(!active())return;
+  const cue=['SkillV3/S_CinemaImpact','Audio/GuanSeverV1/S_GuanSweep','CombatVFX/ZhangTigerCinema/Audio/S_HeihuUserPierce'][a.id-42];ctx.sound(BASE+cue,.7);
+  for(const [v,d] of applySignature(b,a,lane))ripple(v,a,d);
  }
  async function lightning(){
   if(!stormIsDue(b))return false;
   const boss=b.units[18];await showBattleCutin(view,ctx,boss,{id:'Thunder',name:'황천뢰'});if(!active())return false;
-  sound('Magic');for(const [v,d] of applyStorm(b))ripple(v,boss,d);return true;
+  ctx.sound(BASE+'CombatVFX/HuangThunderV1/S_Strike',.72);for(const [v,d] of applyStorm(b))ripple(v,boss,d);return true;
  }
  async function conclude(){
   const result=b.result||complete(b);if(!result)return false;b.result=result;locked=true;clearRing();vis.targets=[];vis.moves=new Map();snap();
@@ -217,11 +220,12 @@ export function mountBattle(ctx,scene){
    if(dist(a,b.units[0])<9||!a.enemy)field.center(a);notify(a.name+'의 차례');if(!await wait(85))return;
    if(a.art===10){const before=b.events.wave1+':'+b.events.wave2,report=cartStep(b);notify(report);
     if(before!==b.events.wave1+':'+b.events.wave2){ctx.sound(BASE+'ChapterZero/'+(b.events.wave2?'S_EscortArcherShout':'S_EscortPursuitShout'),.65);if(!await wait(900))return;}}
-   else{const decision=aiDecision(b,a);if(decision.signature)await signature(a);
+   else{const decision=!a.enemy&&!a.auto?playerDecision(b,a):aiDecision(b,a);if(decision.signature)await signature(a);
     if(decision.path?.length)await walk(a,decision.path);
-    if(active()&&decision.target&&a.tp>=40&&canHit(b,a,decision.target))await strike(a,decision.target,null);
+    const tech=decision.skill||null;
+    if(active()&&decision.target&&(tech?affordable(a,tech):a.tp>=40)&&canHit(b,a,decision.target,tech))await strike(a,decision.target,tech);
     finishStance(a,a.hp<a.maxHP?'rest':'guard');}
-   if(!active())return;nextTurn(b);snap();if(!await wait(50))return;
+   if(!active()||b.result)return;nextTurn(b);snap();if(!await wait(50))return;
   }
  }
  function runPump(){if(pumpRunning){pumpQueued=true;return;}pumpRunning=true;pump().finally(()=>{pumpRunning=false;if(pumpQueued&&active()&&!b.result){pumpQueued=false;runPump();}});}

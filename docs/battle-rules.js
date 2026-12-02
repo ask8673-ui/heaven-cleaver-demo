@@ -1,4 +1,4 @@
-import {deployments, skillCatalog} from './battle-data.js';
+import {deployments, skillCatalog} from './battle-data.js?v=58d2d5f5a1eee4';
 
 export const scenarios = {
  Chapter00_FlagBattle: ['flag','큰 깃발을 점령하라','적을 모두 격파하세요. 한진우가 쓰러지면 패배합니다.','Chapter00_AfterVictory',[9,9,23,18]],
@@ -174,6 +174,6 @@ export function nextTurn(b){
  const ticks=Math.max(0,Math.min(...eligible.map(v=>Math.ceil((100-v.initiative)/Math.max(1,v.speed)))));
  for(const v of eligible)v.initiative+=ticks*v.speed;
  const next=eligible.reduce((best,v)=>v.initiative>best.initiative?v:best);
- b.active=next.id;next.tp=Math.max(0,next.budget-(next.suppressed||0));next.suppressed=0;next.guarding=false;next.counter=false;next.fierce=false;
+ b.active=next.id;next.tp=Math.max(0,next.budget-(next.suppressed||0));next.suppressed=0;next.guarding=false;next.counter=false;
 }
 

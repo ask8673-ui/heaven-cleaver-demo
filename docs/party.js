@@ -1,6 +1,6 @@
-import {careers,items} from './party-data.js';
-import {skillCatalog} from './battle-data.js';
-import {art} from './story-data.js';
+import {careers,items} from './party-data.js?v=58d2d5f5a1eee4';
+import {skillCatalog} from './battle-data.js?v=58d2d5f5a1eee4';
+import {art} from './story-data.js?v=58d2d5f5a1eee4';
 
 const heroes = {
   0:['한진우',0,0,1,'Han_Neutral',[1,10,20]],1:['유복',1,4,1,'YubokWarm',[2,10,20]],
@@ -132,7 +132,7 @@ let shown;
 export function openPartyMenu(ctx,opts={}){
   if(shown?.isConnected&&shown.open){shown.close();return}
   if(!document.querySelector('link[data-party-css]')){
-    const css=node('link');css.rel='stylesheet';css.href=new URL('./party.css',import.meta.url).href;css.dataset.partyCss='';document.head.append(css)}
+    const css=node('link');css.rel='stylesheet';css.href=new URL('./party.css?v=58d2d5f5a1eee4',import.meta.url).href;css.dataset.partyCss='';document.head.append(css)}
   const members=Array.from(new Set((opts.members??(ctx.state.seolaJoined?[0,1,5,6]:[0,1,5])).map(memberId).filter(id=>id!==null)));
   if(!members.length)return;
   const dlg=node('dialog','party-menu');shown=dlg;dlg.setAttribute('aria-label','장수 정보');
