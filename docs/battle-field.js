@@ -1,6 +1,6 @@
-import {frames} from './battle-frames.js?v=89096ef7b12e64';
-import {siegeProps} from './battle-data.js?v=89096ef7b12e64';
-import {mapProps} from './battle-props.js?v=89096ef7b12e64';
+import {frames} from './battle-frames.js?v=1ca7db63e3f270';
+import {siegeProps} from './battle-data.js?v=1ca7db63e3f270';
+import {mapProps} from './battle-props.js?v=1ca7db63e3f270';
 
 
 export const BASE='/Game/ThreeKingdoms/';

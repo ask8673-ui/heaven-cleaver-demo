@@ -1,13 +1,13 @@
-import {scenarios,createBattle,paths,canHit,targets,techniques,affordable,pay,restHP,resolveHit,complete,nextTurn,dist,directions,key,at,blocked,facing} from './battle-rules.js?v=89096ef7b12e64';
-import {cartStep,missionAfter,aiDecision,playerDecision,applyStorm,stormIsDue,signatureLane,applySignature} from './battle-missions.js?v=89096ef7b12e64';
-import {BASE,createField} from './battle-field.js?v=89096ef7b12e64';
-import {battleDialogue} from './story-data.js?v=89096ef7b12e64';
-import {mountFlagPrelude} from './story.js?v=89096ef7b12e64';
-import {openPartyMenu,applyPartyStats,awardPartyTraining,partyRewardPatch} from './party.js?v=89096ef7b12e64';
-import {showBattleCutin,stampBattleCritical} from './battle-cutin.js?v=89096ef7b12e64';
-import {paintBattleHud} from './battle-hud-art.js?v=89096ef7b12e64';
+import {scenarios,createBattle,paths,canHit,targets,techniques,affordable,pay,restHP,resolveHit,complete,nextTurn,dist,directions,key,at,blocked,facing} from './battle-rules.js?v=1ca7db63e3f270';
+import {cartStep,missionAfter,aiDecision,playerDecision,applyStorm,stormIsDue,signatureLane,applySignature} from './battle-missions.js?v=1ca7db63e3f270';
+import {BASE,createField} from './battle-field.js?v=1ca7db63e3f270';
+import {battleDialogue} from './story-data.js?v=1ca7db63e3f270';
+import {mountFlagPrelude} from './story.js?v=1ca7db63e3f270';
+import {openPartyMenu,applyPartyStats,awardPartyTraining,partyRewardPatch} from './party.js?v=1ca7db63e3f270';
+import {showBattleCutin,stampBattleCritical} from './battle-cutin.js?v=1ca7db63e3f270';
+import {paintBattleHud} from './battle-hud-art.js?v=1ca7db63e3f270';
 
-const css=new URL('./battle.css?v=89096ef7b12e64',import.meta.url).href;
+const css=new URL('./battle.css?v=1ca7db63e3f270',import.meta.url).href;
 const commandArt=BASE+'CommandRing/T_CommandIconsPixel';
 const skillGlyph={Skill:'連',Volley:'連',Suppress:'制',Counter:'反',Flying:'飛',Soul:'魂',Killing:'殺',Whirl:'破',Pin:'鎖',Rain:'落',Fire:'火',Wind:'風',Strategy:'地',Heal:'生',GrandFire:'天',Thunder:'雷',Renewal:'回',GreaterHeal:'養'};
 const intro={enc:'encIntro',flank:'flankOpening',siege:'siegeOpening'};
@@ -18,7 +18,7 @@ function allies(b){return b.units.filter(u=>!u.enemy&&u.partyRecord);}
 function gainLevel(u){let xp=u.xp,level=u.level;while(xp>=100&&level<99){xp-=100;level++;}return {level,xp};}
 
 export function mountBattle(ctx,scene){
- if(!document.querySelector('link[href="'+css+'"]')){const link=node('link');link.rel='stylesheet';link.href=css;document.head.append(link);}
+ if(!document.querySelector('link[data-battle-ui]')){const link=node('link');link.rel='stylesheet';link.href=css;link.dataset.battleUi='';document.head.append(link);}
  const previous=ctx.state.battleSnapshot;
  const b=previous?.version===2&&previous.scene===scene?structuredClone(previous):createBattle(scene,ctx.state,applyPartyStats);
  const [,title,objective,next]=scenarios[scene];
